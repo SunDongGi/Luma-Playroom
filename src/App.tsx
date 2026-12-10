@@ -15,6 +15,7 @@ import { PlacedVillageSticker, StickerPlayground } from './components/StickerPla
 import { ParentalGateModal } from './components/ParentalGateModal';
 import { ConfettiStars } from './components/ConfettiStars';
 import { Ep02DebugEntry } from './ep02/Ep02DebugEntry';
+import { QualityDemoScreen } from './components/quality/QualityDemoScreen';
 import {
   ColoredArtworkData,
   getColoringAssetByFairyIndex,
@@ -29,7 +30,7 @@ const VILLAGE_STICKERS_KEY = 'luma_playroom_village_stickers_v2';
 const STARDUST_STORAGE_KEY = 'luma_playroom_stardust_v2';
 
 export default function App() {
-  const [screen, setScreen] = useState<GameScreen | 'ep02-debug'>('home');
+  const [screen, setScreen] = useState<GameScreen | 'ep02-debug' | 'quality-demo'>('home');
   const [activeColoringTemplateId, setActiveColoringTemplateId] =
     useState<ColoringTemplateId>('cloud-fairy-red');
 
@@ -400,6 +401,19 @@ export default function App() {
             />
           </motion.div>
         )}
+
+        {screen === 'quality-demo' && (
+          <motion.div
+            key="quality-demo"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="w-full h-full"
+          >
+            <QualityDemoScreen onExit={() => setScreen('home')} />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       <ParentalGateModal
@@ -418,6 +432,7 @@ export default function App() {
           })
         }
         onOpenEp02Debug={() => setScreen('ep02-debug')}
+        onOpenQualityDemo={() => setScreen('quality-demo')}
         onClose={() => setParentsModalOpen(false)}
         onUnlockAll={handleUnlockAll}
         onResetLock={handleResetLock}

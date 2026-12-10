@@ -11,6 +11,7 @@ interface ParentalGateModalProps {
   onToggleDailyLimit: () => void;
   onToggleSubtitles: () => void;
   onOpenEp02Debug?: () => void;
+  onOpenQualityDemo?: () => void;
   onClose: () => void;
   onUnlockAll: () => void;
   onResetLock: () => void;
@@ -34,6 +35,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   onToggleDailyLimit,
   onToggleSubtitles,
   onOpenEp02Debug,
+  onOpenQualityDemo,
   onClose,
   onUnlockAll,
   onResetLock,
@@ -403,6 +405,34 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                             onOpenEp02Debug();
                           }}
                           className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-[#FFE282] text-[#5B4558] font-semibold text-xs cursor-pointer"
+                        >
+                          열기
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {onOpenQualityDemo && (
+                    <>
+                      <div className="h-[1px] bg-[#EADAEF]" />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-left">
+                          <div className="text-sm font-semibold text-[#4E3D4F]">
+                            품질 데모 (18.5)
+                          </div>
+                          <div className="text-xs text-[#826D85]">
+                            바닥 그림자·대기 호흡·반응 키트·조명 오버레이 3종 검증
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          data-open-quality-demo="true"
+                          onClick={() => {
+                            soundEngine.playTap(6);
+                            onClose();
+                            onOpenQualityDemo();
+                          }}
+                          className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-[#FFB52E] text-[#5B4558] font-semibold text-xs cursor-pointer"
                         >
                           열기
                         </button>
