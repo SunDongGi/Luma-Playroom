@@ -18,6 +18,11 @@ import {
   isStickerUnlocked,
 } from '../config/entitlements';
 import {
+  VILLAGE_SLOTS_PER_HILL,
+  VillageExhibitionItem,
+  loadVillageItemsState,
+} from '../engine/villageStorage';
+import {
   ColoringArtworkSvg,
   renderDetailElement,
   renderPartShape,
@@ -118,6 +123,9 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [dancingSlot, setDancingSlot] = useState<number | null>(null);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
+  const [exhibitionItems] = useState<VillageExhibitionItem[]>(() => loadVillageItemsState().items);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const draggedOverThresholdRef = useRef<boolean>(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const idRef = useRef<number>(Date.now());
@@ -395,6 +403,71 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
             </motion.button>
           );
         })}
+
+        {/* W2 전시 슬롯 8칸 (점선 원 + 풀, 물음표·자물쇠·숫자 없음, 드래그 12px 이상 시 탭 반응 차단) */}
+        <div
+          data-village-exhibition-slots="8"
+          className="absolute bottom-3 inset-x-6 z-10 flex items-center justify-center gap-3 pointer-events-auto"
+          onPointerDown={(e) => {
+            pointerStartRef.current = { x: e.clientX, y: e.clientY };
+            draggedOverThresholdRef.current = false;
+          }}
+          onPointerMove={(e) => {
+            if (!pointerStartRef.current) return;
+            if (
+              Math.hypot(
+                e.clientX - pointerStartRef.current.x,
+                e.clientY - pointerStartRef.current.y
+              ) >= 12
+            ) {
+              draggedOverThresholdRef.current = true;
+            }
+          }}
+        >
+          {Array.from({ length: VILLAGE_SLOTS_PER_HILL }, (_, slotIdx) => {
+            const item = exhibitionItems[slotIdx];
+            return (
+              <motion.button
+                key={slotIdx}
+                type="button"
+                data-exhibition-slot={slotIdx}
+                data-slot-source={item?.source ?? 'empty'}
+                aria-label={item ? item.title : `전시 자리 ${slotIdx + 1}`}
+                whileTap={{ scale: 0.92 }}
+                onClick={() => {
+                  if (draggedOverThresholdRef.current) return;
+                  soundEngine.unlock();
+                  soundEngine.playTap((slotIdx % 6) + 2);
+                }}
+                className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center cursor-pointer transition-transform ${
+                  item
+                    ? 'bg-white border-[3px] border-[#5B4558] toy-btn-shadow'
+                    : 'bg-white/55 border-2 border-dashed border-[#5B4558]/45'
+                }`}
+              >
+                {item ? (
+                  <span
+                    className="w-9 h-9 rounded-full border-2 border-[#5B4558] flex items-center justify-center"
+                    style={{ backgroundColor: item.accentColor }}
+                  >
+                    <Sparkles className="w-5 h-5 text-[#5B4558]" />
+                  </span>
+                ) : (
+                  <svg viewBox="0 0 36 36" className="w-7 h-7" aria-hidden="true">
+                    <path
+                      d="M18 26 V16 M18 22 C13 18 11 14 14 11 C17 13 18 17 18 22 Z M18 22 C23 18 25 14 22 11 C19 13 18 17 18 22 Z"
+                      fill="#7FD8C3"
+                      stroke="#5B4558"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                )}
+              </motion.button>
+            );
+          })}
+        </div>
 
         {/* 배치된 드래그 가능 꾸미기 소품 스티커들 */}
         {placedStickers.map((s) => (
