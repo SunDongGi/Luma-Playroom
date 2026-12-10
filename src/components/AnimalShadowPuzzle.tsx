@@ -5,6 +5,7 @@ import { AnimalPuzzleArt, PuzzlePieceId } from './AnimalPuzzleArt';
 import { ConfettiStars } from './ConfettiStars';
 import { ENTITLEMENTS_CONFIG } from '../config/entitlements';
 import { addVillageExhibitionItem } from '../engine/villageStorage';
+import { DungsilArt } from '../ep02/art/Ep02Characters';
 import { soundEngine } from '../utils/soundEngine';
 
 interface AnimalShadowPuzzleProps {
@@ -26,8 +27,8 @@ function shufflePieces(arr: PuzzlePieceId[]): PuzzlePieceId[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   // Ensure tray order differs visually from target silhouette order for playful discovery
-  if (copy.every((item, idx) => item === arr[idx])) {
-    return [copy[1], copy[2], copy[0]];
+  if (copy.length >= 2 && copy.every((item, idx) => item === arr[idx])) {
+    return [...copy.slice(1), copy[0]];
   }
   return copy;
 }
@@ -62,7 +63,11 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   stardust,
   onEarnStardust,
 }) => {
-  const [trayOrder, setTrayOrder] = useState<PuzzlePieceId[]>(() => shufflePieces(ALL_PIECES));
+  const [pieceCount, setPieceCount] = useState<2 | 3>(2);
+  const activePieces = ALL_PIECES.slice(0, pieceCount);
+  const [trayOrder, setTrayOrder] = useState<PuzzlePieceId[]>(() =>
+    shufflePieces(ALL_PIECES.slice(0, 2))
+  );
   const [placed, setPlaced] = useState<Record<PuzzlePieceId, boolean>>({
     'baby-unicorn': false,
     'cloud-fairy': false,
@@ -81,8 +86,20 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   const particleIdRef = useRef<number>(0);
   const rewardedThisRoundRef = useRef<boolean>(false);
 
-  const placedCount = Object.values(placed).filter(Boolean).length;
-  const allPlaced = placedCount === ALL_PIECES.length;
+  const placedCount = activePieces.filter((p) => placed[p]).length;
+  const allPlaced = placedCount === activePieces.length;
+
+  const handleSelectPieceCount = (nextCount: 2 | 3) => {
+    soundEngine.unlock();
+    soundEngine.playTap(nextCount + 2);
+    setPieceCount(nextCount);
+    setPlaced({
+      'baby-unicorn': false,
+      'cloud-fairy': false,
+      'rainbow-cloud': false,
+    });
+    setTrayOrder(shufflePieces(ALL_PIECES.slice(0, nextCount)));
+  };
 
   useEffect(() => {
     if (allPlaced && !rewardedThisRoundRef.current) {
@@ -236,7 +253,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
       'cloud-fairy': false,
       'rainbow-cloud': false,
     });
-    setTrayOrder(shufflePieces(ALL_PIECES));
+    setTrayOrder(shufflePieces(ALL_PIECES.slice(0, pieceCount)));
   };
 
   return (
@@ -325,28 +342,61 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
-        {/* 3 Cute Star Progress Medallions (Zero Text) */}
-        <div className="flex items-center gap-3 bg-white/95 px-5 py-2.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow">
-          {ALL_PIECES.map((id, i) => {
-            const lit = i < placedCount;
-            return (
-              <motion.div
-                key={id}
-                animate={lit ? { scale: [1, 1.32, 1], rotate: [0, 12, 0] } : { scale: 1 }}
-                transition={{ duration: 0.45 }}
-              >
-                <svg width="32" height="32" viewBox="0 0 32 32">
-                  <path
-                    d="M16 3L19.9 11L28.6 12.2L22.3 18.2L23.8 26.8L16 22.6L8.2 26.8L9.7 18.2L3.4 12.2L12.1 11L16 3Z"
-                    fill={lit ? '#FFE282' : '#EFE7F2'}
-                    stroke={lit ? '#D9A726' : '#D2C2D9'}
-                    strokeWidth="2.4"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </motion.div>
-            );
-          })}
+        {/* 2/3 조각 썸네일 선택기 (기본 2조각, 글자 없음) + 별 진행 표시 */}
+        <div className="flex items-center gap-3">
+          <div
+            data-puzzle-piece-selector={pieceCount}
+            className="flex items-center gap-1.5 bg-white/95 p-1.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow"
+          >
+            {([2, 3] as const).map((cnt) => {
+              const active = pieceCount === cnt;
+              return (
+                <button
+                  key={cnt}
+                  type="button"
+                  data-piece-count-btn={cnt}
+                  aria-label={`${cnt}조각 퍼즐`}
+                  onClick={() => handleSelectPieceCount(cnt)}
+                  className={`min-w-16 h-12 px-3 rounded-full border-2 flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#FFB52E] border-[#5B4558]'
+                      : 'bg-[#FAF4FA] border-transparent'
+                  }`}
+                >
+                  {Array.from({ length: cnt }, (_, d) => (
+                    <span
+                      key={d}
+                      className="w-3.5 h-3.5 rounded-full bg-[#5B4558]"
+                    />
+                  ))}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-3 bg-white/95 px-5 py-2.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow">
+            {activePieces.map((id, i) => {
+              const lit = i < placedCount;
+              return (
+                <motion.div
+                  key={id}
+                  animate={lit ? { scale: [1, 1.32, 1], rotate: [0, 12, 0] } : { scale: 1 }}
+                  transition={{ duration: 0.45 }}
+                >
+                  <svg width="32" height="32" viewBox="0 0 32 32">
+                    <path
+                      d="M16 3L19.9 11L28.6 12.2L22.3 18.2L23.8 26.8L16 22.6L8.2 26.8L9.7 18.2L3.4 12.2L12.1 11L16 3Z"
+                      fill={lit ? '#FFB52E' : 'none'}
+                      stroke="#5B4558"
+                      strokeWidth="2.4"
+                      strokeDasharray={lit ? undefined : '4 3'}
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
 
         {/* 우측 상단 누적 별가루 보상 카운터 */}
@@ -417,10 +467,31 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
         </div>
       )}
 
+      {/* W5 마지막 조각 완성 시 숨은 친구(둥실) 깜짝 등장 */}
+      <AnimatePresence>
+        {allPlaced && (
+          <motion.div
+            key="puzzle-hidden-friend"
+            data-puzzle-hidden-friend="true"
+            initial={{ y: 120, opacity: 0, scale: 0.7 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 120, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 230, damping: 16 }}
+            className="pointer-events-none fixed bottom-5 right-6 z-40 w-40 h-28 rounded-[28px] bg-white/95 border-[3px] border-[#5B4558] toy-card-shadow p-2 flex items-center justify-center"
+          >
+            <DungsilArt />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Center Pastel Storybook Puzzle Board with 3 Shadows */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-5 sm:px-10 gap-5 sm:gap-7 min-h-0">
-        <div className="w-full max-w-4xl bg-[#FAF1FA]/95 border-[4px] border-[#E7D5EE] rounded-[40px] px-5 sm:px-10 py-6 sm:py-8 toy-card-shadow grid grid-cols-3 gap-4 sm:gap-8 items-center justify-items-center">
-          {ALL_PIECES.map((piece) => {
+        <div
+          className={`w-full max-w-4xl bg-[#FAF1FA]/95 border-[3px] border-[#5B4558] rounded-[40px] px-5 sm:px-10 py-6 sm:py-8 toy-card-shadow grid ${
+            pieceCount === 2 ? 'grid-cols-2' : 'grid-cols-3'
+          } gap-4 sm:gap-8 items-center justify-items-center`}
+        >
+          {activePieces.map((piece) => {
             const isPlaced = placed[piece];
             const isNear = drag?.piece === piece && drag.nearTarget;
 
