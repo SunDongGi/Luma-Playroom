@@ -274,21 +274,8 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
       style={{ touchAction: 'none' }}
       className="relative w-full h-full bg-fairy-meadow overflow-hidden touch-none select-none"
     >
-      {/* Soft Pastel Rainbow Arch & Fluffy Sky Clouds */}
+      {/* Fluffy Sky Clouds (무지개 아치는 홈 배경 한 곳에만 유지) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <svg
-          viewBox="0 0 1200 500"
-          preserveAspectRatio="xMidYMin slice"
-          className="absolute inset-x-0 top-0 w-full h-[70%] opacity-40"
-        >
-          <path d="M120 460 A480 390 0 0 1 1080 460" fill="none" stroke="#FFB8CD" strokeWidth="22" />
-          <path d="M142 460 A458 368 0 0 1 1058 460" fill="none" stroke="#FFD1B3" strokeWidth="22" />
-          <path d="M164 460 A436 346 0 0 1 1036 460" fill="none" stroke="#FFF0A8" strokeWidth="22" />
-          <path d="M186 460 A414 324 0 0 1 1014 460" fill="none" stroke="#C4EED0" strokeWidth="22" />
-          <path d="M208 460 A392 302 0 0 1 992 460" fill="none" stroke="#BBE3FA" strokeWidth="22" />
-          <path d="M230 460 A370 280 0 0 1 970 460" fill="none" stroke="#DEC6FA" strokeWidth="22" />
-        </svg>
-
         <div className="absolute top-10 left-[12%] w-40 opacity-80 animate-gentle-float">
           <svg viewBox="0 0 160 76" className="w-full h-auto">
             <path d="M32 64 C16 64 6 52 10 38 C14 24 28 18 42 22 C52 6 82 4 98 20 C114 14 136 24 138 40 C140 54 128 64 112 64 Z" fill="#FFFFFF" />
@@ -314,7 +301,7 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
             onGoHome();
           }}
           aria-label="Home"
-          className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>

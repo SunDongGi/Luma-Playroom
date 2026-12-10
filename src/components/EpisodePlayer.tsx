@@ -591,7 +591,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               narrationManager.replay();
             }}
             aria-label="대사 다시 듣기"
-            className="pointer-events-auto w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+            className="pointer-events-auto w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
           >
             <Volume2 className="w-8 h-8 stroke-[2.5]" />
           </motion.button>
@@ -655,15 +655,15 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
             onGoHome();
           }}
           aria-label="Home"
-          className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
-        {/* 3라운드 진행 표시 별 3개 (2단계마다 1개 · 라운드 완료 시에만 점등, 화면 전환 시 리셋 금지) */}
+        {/* 3라운드 진행 표시 별 3개 (2단계마다 1개 · 라운드 완료 시에만 점등, 채움=accent #FFB52E / 빈 별=점선 외곽) */}
         <div
           data-episode-rounds-progress={completedRounds.join(',')}
-          className="flex items-center gap-3.5 bg-white/88 px-6 py-2.5 rounded-full border-2 border-[#EADAEF] shadow-xs"
+          className="flex items-center gap-3.5 bg-white/95 px-6 py-2.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow"
           aria-label={`라운드 ${currentRoundConfig.roundId} / 3`}
         >
           {([1, 2, 3] as const).map((roundId) => {
@@ -681,8 +681,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               >
                 <Star
                   className="w-8 h-8"
-                  fill={done ? '#FFE282' : 'none'}
-                  stroke={done ? '#5B4558' : current ? '#E688B0' : '#B5A3B8'}
+                  fill={done ? '#FFB52E' : 'none'}
+                  stroke="#5B4558"
                   strokeWidth={2.4}
                   strokeDasharray={done ? undefined : '4 3'}
                 />
@@ -691,7 +691,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           })}
         </div>
 
-        <div className="w-16 h-16" aria-hidden="true" />
+        <div className="w-[72px] h-[72px]" aria-hidden="true" />
       </header>
 
       {/* 중앙 6단계 무대 */}
@@ -715,8 +715,6 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 }`}
               >
                 <svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMax slice" className="w-full h-full opacity-55">
-                  <path d="M120 400 A330 280 0 0 1 780 400" fill="none" stroke="#C8C4CE" strokeWidth="20" />
-                  <path d="M150 400 A300 250 0 0 1 750 400" fill="none" stroke="#DCD8E2" strokeWidth="20" />
                   <rect x="380" y="190" width="140" height="170" rx="10" fill="#ECEAEF" stroke="#7A7582" strokeWidth="4" />
                   <path d="M366 196 L450 116 L534 196 Z" fill="#D5D1DC" stroke="#7A7582" strokeWidth="4" />
                   <path d="M0 370 Q240 310 460 365 T900 350 L900 460 L0 460 Z" fill="#E0DDE6" />
@@ -870,9 +868,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                           onPointerDown={(e) => handleShardPointerDown(spot.id, e)}
                           onPointerMove={handleShardPointerMove}
                           onPointerUp={(e) => handleShardPointerUp(spot.id, e)}
-                          className="mt-2 w-16 h-16 rounded-full bg-[#FF9BB8] border-[4px] border-white shadow-lg flex items-center justify-center text-white cursor-grab active:cursor-grabbing touch-none"
+                          className="mt-2 w-[72px] h-[72px] rounded-full bg-[#FF9BB8] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-grab active:cursor-grabbing touch-none"
                         >
-                          <Sparkles className="w-8 h-8 fill-[#FFE282] text-white" />
+                          <Sparkles className="w-8 h-8 fill-[#FFB52E] text-[#5B4558]" />
                         </motion.button>
                       )}
                     </AnimatePresence>
@@ -1014,7 +1012,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                         triggerTouchFeedback('tap', 3);
                         setActiveMiniGame('puzzle');
                       }}
-                      className="w-20 h-20 rounded-full bg-[#C4A5F5] border-[4px] border-white text-white toy-card-shadow flex items-center justify-center cursor-pointer"
+                      className="w-20 h-20 rounded-full bg-[#C4A5F5] border-[3px] border-[#5B4558] text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
                     >
                       <Puzzle className="w-10 h-10 stroke-[2.4]" />
                     </motion.button>
@@ -1029,7 +1027,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                         triggerTouchFeedback('tap', 5);
                         setActiveMiniGame('bubbles');
                       }}
-                      className="w-20 h-20 rounded-full bg-[#86CAF0] border-[4px] border-white text-white toy-card-shadow flex items-center justify-center cursor-pointer"
+                      className="w-20 h-20 rounded-full bg-[#86CAF0] border-[3px] border-[#5B4558] text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
                     >
                       <Sparkles className="w-10 h-10 stroke-[2.4]" />
                     </motion.button>
@@ -1044,10 +1042,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                         triggerTouchFeedback('harp', 3);
                         onAdvanceStep();
                       }}
-                      style={{
-                        background: 'linear-gradient(135deg, #FF9BB8 0%, #FFE282 100%)',
-                      }}
-                      className="w-24 h-24 rounded-full border-[5px] border-white text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
+                      className="w-24 h-24 rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
                     >
                       <Castle className="w-11 h-11 stroke-[2.4]" />
                     </motion.button>
@@ -1121,7 +1116,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                     whileHover={{ scale: 1.06 }}
                     whileTap={{ scale: 0.92 }}
                     onClick={handlePlaceHouseBase}
-                    className="w-20 h-20 rounded-[24px] bg-[#FF9BB8] border-[4px] border-white text-white toy-btn-shadow flex items-center justify-center cursor-pointer"
+                    className="w-20 h-20 rounded-[24px] bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
                   >
                     <Castle className="w-10 h-10 stroke-[2.4]" />
                   </motion.button>
@@ -1319,7 +1314,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                     {[0, 1, 2].map((sIdx) => (
                       <Star
                         key={sIdx}
-                        className="w-8 h-8 fill-[#FFE282] stroke-[#5B4558] stroke-[2.2]"
+                        className="w-8 h-8 fill-[#FFB52E] stroke-[#5B4558] stroke-[2.2]"
                       />
                     ))}
                   </div>
@@ -1398,7 +1393,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
             narrationManager.replay();
           }}
           aria-label="대사 다시 듣기"
-          className="shrink-0 w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="shrink-0 w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <Volume2 className="w-8 h-8 stroke-[2.5]" />
         </motion.button>

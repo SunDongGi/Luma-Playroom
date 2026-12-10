@@ -730,17 +730,17 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
             onGoHome();
           }}
           aria-label="Home"
-          className="w-16 h-16 rounded-full bg-white border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
-        {/* 에피소드 3단계 모드: 라운드 진행 별 3개 통일 (2단계마다 1개, 리셋 금지) / 자유 모드: 7색 도안 선택기 */}
+        {/* 에피소드 3단계 모드: 라운드 진행 별 3개 통일 (채움=accent #FFB52E, 빈 별=점선 외곽) / 자유 모드: 7색 도안 선택기 */}
         {episodeMode ? (
           <div
             data-episode-rounds-progress={episodeMode.completedRounds.join(',')}
             data-wake-part-step={currentEpisodePartStep?.partKey ?? 'done'}
-            className="flex items-center gap-3.5 bg-white/90 px-6 py-2.5 rounded-full border-2 border-[#EADAEF] shadow-xs"
+            className="flex items-center gap-3.5 bg-white/95 px-6 py-2.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow"
             aria-label={`라운드 ${episodeMode.currentRoundId} / 3`}
           >
             {([1, 2, 3] as const).map((roundId) => {
@@ -755,8 +755,8 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
                 >
                   <Star
                     className="w-8 h-8"
-                    fill={done ? '#FFE282' : 'none'}
-                    stroke={done ? '#5B4558' : current ? '#E688B0' : '#B5A3B8'}
+                    fill={done ? '#FFB52E' : 'none'}
+                    stroke="#5B4558"
                     strokeWidth={2.4}
                     strokeDasharray={done ? undefined : '4 3'}
                   />
@@ -806,7 +806,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
           whileTap={{ scale: 0.92 }}
           onClick={handleClearCanvas}
           aria-label="Clear drawing"
-          className="w-16 h-16 rounded-full bg-white border-[3px] border-[#E7D8EC] text-[#9A7F9E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <RotateCcw className="w-7 h-7 stroke-[2.5]" />
         </motion.button>
@@ -879,10 +879,10 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               aria-label={tool === 'bucket' ? 'Magic Bucket Fill On' : 'Crayon Brush On'}
               className={`w-16 h-16 rounded-[20px] border-[3px] flex items-center justify-center transition-all cursor-pointer toy-btn-shadow ${
                 tool === 'bucket'
-                  ? 'bg-[#B99CF5] border-[#5B4558] text-white scale-105'
+                  ? 'bg-[#B99CF5] border-[#5B4558] text-[#5B4558] scale-105'
                   : tool === 'crayon'
-                  ? 'bg-[#86CAF0] border-[#5B4558] text-white scale-105'
-                  : 'bg-white border-[#E6D6EE] text-[#7D6282]'
+                  ? 'bg-[#86CAF0] border-[#5B4558] text-[#5B4558] scale-105'
+                  : 'bg-white border-[#5B4558] text-[#5B4558]'
               }`}
             >
               {tool === 'crayon' ? (
@@ -1037,13 +1037,10 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
               onClick={handleCompleteAlive}
               aria-label="색칠 완성하고 살아나기"
-              style={{
-                background: 'linear-gradient(135deg, #FF9BB8 0%, #C9A8F7 100%)',
-              }}
-              className="absolute bottom-4 right-4 z-20 w-[76px] h-[76px] rounded-full border-[4px] border-white text-white toy-btn-shadow flex items-center justify-center cursor-pointer"
+              className="absolute bottom-4 right-4 z-20 w-[84px] h-[84px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
             >
               <Wand2 className="w-9 h-9 stroke-[2.5]" />
-              <Sparkles className="w-4 h-4 absolute top-2.5 right-2.5 text-[#FFE282] fill-[#FFE282]" />
+              <Sparkles className="w-4 h-4 absolute top-2.5 right-2.5 text-[#5B4558] fill-[#5B4558]" />
             </motion.button>
           )}
         </div>
@@ -1111,7 +1108,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
                   setIsAliveOpen(false);
                 }}
                 aria-label="다시 색칠하기"
-                className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
               >
                 <ArrowLeft className="w-8 h-8 stroke-[2.6]" />
               </motion.button>
@@ -1125,7 +1122,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
                   setConfettiBurst((k) => k + 1);
                 }}
                 aria-label="별가루 축하 재생"
-                className="w-16 h-16 rounded-full bg-[#FFE282] border-[3px] border-white text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                className="w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
               >
                 <Sparkles className="w-8 h-8 stroke-[2.5]" />
               </motion.button>

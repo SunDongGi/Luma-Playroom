@@ -318,8 +318,7 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
     id: Exclude<GameScreen, 'home'>;
     ariaLabel: string;
     bgClass: string;
-    borderClass: string;
-    playBtnBg: string;
+    topBandColor: string;
     locked: boolean;
     isReplay?: boolean;
     renderArt: () => React.ReactNode;
@@ -331,9 +330,8 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
         : hasCompletedEpisode
         ? 'Replay Today Story'
         : 'Start Today Story',
-      bgClass: 'bg-[#FFF3F8]',
-      borderClass: 'border-[#F7BDD4]',
-      playBtnBg: dailyLimitReached ? 'bg-[#C4A5F5]' : 'bg-[#FF8FB5]',
+      bgClass: 'bg-[#FFFDFD]',
+      topBandColor: '#F9A8C9', // 몽실
       locked: false,
       isReplay: hasCompletedEpisode && !hasInProgressEpisode,
       renderArt: () => <EpisodeStoryCardIllustration />,
@@ -341,36 +339,32 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
     {
       id: 'stickers',
       ariaLabel: 'Rainbow Castle Village',
-      bgClass: 'bg-[#FFF9EB]',
-      borderClass: 'border-[#F7DFAC]',
-      playBtnBg: 'bg-[#F5C754]',
+      bgClass: 'bg-[#FFFDFD]',
+      topBandColor: '#7FD8C3', // 무지
       locked: false,
       renderArt: () => <CastleStickersCardIllustration isUnlocked={true} />,
     },
     {
       id: 'coloring',
       ariaLabel: 'Magic Coloring Book',
-      bgClass: 'bg-[#FFF5FA]',
-      borderClass: 'border-[#F8CEE0]',
-      playBtnBg: 'bg-[#FF9BB8]',
+      bgClass: 'bg-[#FFFDFD]',
+      topBandColor: '#F9A8C9', // 몽실
       locked: false,
       renderArt: () => <ColoringCardIllustration />,
     },
     {
       id: 'puzzle',
       ariaLabel: 'Cloud Fairy and Unicorn Puzzle',
-      bgClass: 'bg-[#F5F0FF]',
-      borderClass: 'border-[#DFCEF8]',
-      playBtnBg: 'bg-[#C4A5F5]',
+      bgClass: 'bg-[#FFFDFD]',
+      topBandColor: '#8CCBF2', // 둥실
       locked: false,
       renderArt: () => <PuzzleCardIllustration />,
     },
     {
       id: 'bubbles',
       ariaLabel: 'Rainbow Bubble Pop',
-      bgClass: 'bg-[#ECF7FF]',
-      borderClass: 'border-[#C4E4F8]',
-      playBtnBg: 'bg-[#86CAF0]',
+      bgClass: 'bg-[#FFFDFD]',
+      topBandColor: '#7FD8C3', // 무지
       locked: false,
       renderArt: () => <RainbowBubblesCardIllustration />,
     },
@@ -448,7 +442,7 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
         <div className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-[#FFF4F8]/90 via-[#FFF9F2]/55 to-transparent" />
       </div>
 
-      {/* Top Corner Controls: Sound Toggle + Subtle Parents Gear (>=64x64px, Zero Text) */}
+      {/* Top Corner Controls: Sound Toggle + Subtle Parents Gear (>=72x72px, Zero Text, plum #5B4558) */}
       <header className="relative z-20 flex items-center justify-end gap-3 px-5 pt-4 sm:px-7 sm:pt-5">
         <button
           type="button"
@@ -457,9 +451,9 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
             onToggleMute();
           }}
           aria-label={isMuted ? 'Unmute sounds' : 'Mute sounds'}
-          className="w-16 h-16 rounded-full bg-white/85 border-2 border-[#E7D8EC] text-[#8A758D] hover:text-[#5B4558] hover:bg-white toy-btn-shadow flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] hover:bg-white toy-btn-shadow flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
         >
-          {isMuted ? <VolumeX className="w-7 h-7" /> : <Volume2 className="w-7 h-7" />}
+          {isMuted ? <VolumeX className="w-8 h-8" /> : <Volume2 className="w-8 h-8" />}
         </button>
 
         <button
@@ -470,22 +464,22 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
             onOpenParents(false);
           }}
           aria-label="Parents settings"
-          className="w-16 h-16 rounded-full bg-white/85 border-2 border-[#E7D8EC] text-[#8A758D] hover:text-[#5B4558] hover:bg-white toy-btn-shadow flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] hover:bg-white toy-btn-shadow flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
         >
-          <Settings className="w-7 h-7" />
+          <Settings className="w-8 h-8" />
         </button>
       </header>
 
       {/* Main Horizontal Scrollable Playroom Cards */}
       <main className="relative z-10 flex-1 flex items-center w-full min-h-0">
-        {/* Scroll Left Arrow */}
+        {/* Scroll Left Arrow (>=72x72px) */}
         <button
           type="button"
           onClick={() => scrollShelf('left')}
           aria-label="Scroll left"
-          className="hidden md:flex absolute left-4 z-20 w-16 h-16 rounded-full bg-white/90 border-2 border-[#E7D8EC] text-[#7D6282] items-center justify-center toy-btn-shadow hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className="hidden md:flex absolute left-4 z-20 w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] items-center justify-center toy-btn-shadow hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
-          <ChevronLeft className="w-8 h-8 stroke-[2.75]" />
+          <ChevronLeft className="w-9 h-9 stroke-[2.75]" />
         </button>
 
         <div
@@ -519,31 +513,39 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
                   onSelectGame(card.id);
                 }
               }}
-              className={`relative snap-center shrink-0 w-[280px] sm:w-[320px] lg:w-[348px] h-[330px] sm:h-[378px] lg:h-[404px] rounded-[38px] border-[3px] ${card.bgClass} ${card.borderClass} toy-card-shadow flex flex-col items-center justify-between p-5 sm:p-6 cursor-pointer focus-visible:outline-4 focus-visible:outline-[#C4A5F5]`}
+              className={`relative snap-center shrink-0 w-[280px] sm:w-[320px] lg:w-[348px] h-[330px] sm:h-[378px] lg:h-[404px] rounded-[38px] border-[3px] border-[#5B4558] ${card.bgClass} toy-card-shadow flex flex-col items-center justify-between overflow-hidden pb-5 cursor-pointer focus-visible:outline-4 focus-visible:outline-[#FFB52E]`}
             >
+              {/* 상단 캐릭터 고유색 띠 28px (몽실 #F9A8C9 / 무지 #7FD8C3 / 둥실 #8CCBF2) */}
+              <div
+                data-card-top-band={card.topBandColor}
+                style={{ backgroundColor: card.topBandColor }}
+                className="w-full h-[28px] shrink-0 border-b-[3px] border-[#5B4558]"
+              />
+
               {/* Cute Padlock Badge if Locked */}
               {card.locked && (
-                <div className="absolute top-4 right-4 z-10 w-16 h-16 rounded-full bg-[#FFE28A] border-[3px] border-white shadow-md flex items-center justify-center">
+                <div className="absolute top-10 right-4 z-10 w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center">
                   <Lock className="w-8 h-8 text-[#5B4558] stroke-[2.5]" />
                 </div>
               )}
 
               {/* Storybook Zero-Text Illustration */}
-              <div className="w-full flex-1 flex items-center justify-center p-1">
+              <div className="w-full flex-1 flex items-center justify-center px-5 pt-2 pb-1 min-h-0">
                 {card.renderArt()}
               </div>
 
-              {/* Big Play / Lock Medallion (>= 64x64px, zero text) */}
-              <div className="mt-2 flex items-center justify-center">
+              {/* 통일 재생 버튼 96px (accent #FFB52E + 아이콘 #5B4558, 색 위 흰 아이콘 금지) */}
+              <div className="mt-1 flex items-center justify-center">
                 <div
-                  className={`w-[72px] h-[72px] rounded-full ${card.playBtnBg} border-[4px] border-white toy-btn-shadow flex items-center justify-center text-white`}
+                  data-play-button="accent"
+                  className="w-[96px] h-[96px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558]"
                 >
                   {card.locked ? (
-                    <Lock className="w-8 h-8 stroke-[2.6]" />
+                    <Lock className="w-10 h-10 stroke-[2.6]" />
                   ) : card.isReplay ? (
-                    <RotateCcw className="w-8 h-8 stroke-[2.6]" />
+                    <RotateCcw className="w-10 h-10 stroke-[2.6]" />
                   ) : (
-                    <Play className="w-9 h-9 fill-current ml-1" />
+                    <Play className="w-11 h-11 fill-current ml-1" />
                   )}
                 </div>
               </div>
@@ -551,14 +553,14 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
           ))}
         </div>
 
-        {/* Scroll Right Arrow */}
+        {/* Scroll Right Arrow (>=72x72px) */}
         <button
           type="button"
           onClick={() => scrollShelf('right')}
           aria-label="Scroll right"
-          className="hidden md:flex absolute right-4 z-20 w-16 h-16 rounded-full bg-white/90 border-2 border-[#E7D8EC] text-[#7D6282] items-center justify-center toy-btn-shadow hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+          className="hidden md:flex absolute right-4 z-20 w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] items-center justify-center toy-btn-shadow hover:scale-105 active:scale-95 transition-transform cursor-pointer"
         >
-          <ChevronRight className="w-8 h-8 stroke-[2.75]" />
+          <ChevronRight className="w-9 h-9 stroke-[2.75]" />
         </button>
       </main>
 

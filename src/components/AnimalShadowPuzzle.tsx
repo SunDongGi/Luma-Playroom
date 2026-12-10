@@ -293,13 +293,13 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
             onGoHome();
           }}
           aria-label="Home"
-          className="w-16 h-16 rounded-full bg-white border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          className="w-[72px] h-[72px] rounded-full bg-white border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
         >
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
         {/* 3 Cute Star Progress Medallions (Zero Text) */}
-        <div className="flex items-center gap-3 bg-white/80 px-5 py-2.5 rounded-full border-2 border-[#EADAEF]">
+        <div className="flex items-center gap-3 bg-white/95 px-5 py-2.5 rounded-full border-[3px] border-[#5B4558] toy-btn-shadow">
           {ALL_PIECES.map((id, i) => {
             const lit = i < placedCount;
             return (

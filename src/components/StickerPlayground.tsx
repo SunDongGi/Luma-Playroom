@@ -224,15 +224,7 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
           preserveAspectRatio="xMidYMax slice"
           className="pointer-events-none absolute inset-0 w-full h-full"
         >
-          {/* 성 뒤의 부드러운 무지개 아치 */}
-          <path d="M140 540 A460 390 0 0 1 1060 540" fill="none" stroke="#FFB8CD" strokeWidth="28" opacity="0.6" />
-          <path d="M168 540 A432 362 0 0 1 1032 540" fill="none" stroke="#FFD1B3" strokeWidth="28" opacity="0.6" />
-          <path d="M196 540 A404 334 0 0 1 1004 540" fill="none" stroke="#FFF0A8" strokeWidth="28" opacity="0.6" />
-          <path d="M224 540 A376 306 0 0 1 976 540" fill="none" stroke="#C4EED0" strokeWidth="28" opacity="0.6" />
-          <path d="M252 540 A348 278 0 0 1 948 540" fill="none" stroke="#BBE3FA" strokeWidth="28" opacity="0.6" />
-          <path d="M280 540 A320 250 0 0 1 920 540" fill="none" stroke="#DEC6FA" strokeWidth="28" opacity="0.6" />
-
-          {/* 중앙 파스텔 구름 성 */}
+          {/* 중앙 파스텔 구름 성 (무지개 아치는 홈 배경 한 곳에만 유지) */}
           <g transform="translate(415, 195)">
             <rect x="44" y="132" width="64" height="175" rx="8" fill="#FDE8F3" stroke={INK} strokeWidth="5" />
             <path d="M32 136 L76 62 L120 136 Z" fill="#D5B8FA" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
@@ -267,7 +259,7 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
               onGoHome();
             }}
             aria-label="Home"
-            className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+            className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
           >
             <Home className="w-8 h-8 stroke-[2.5]" />
           </motion.button>
@@ -276,18 +268,18 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
           <div
             data-stardust-counter={stardust}
             aria-label={`별가루 ${stardust}`}
-            className="h-14 px-5 rounded-full bg-white/92 border-[3px] border-[#F7DFAC] toy-btn-shadow flex items-center gap-2.5"
+            className="h-14 px-5 rounded-full bg-white/95 border-[3px] border-[#5B4558] toy-btn-shadow flex items-center gap-2.5"
           >
             <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
               <path
                 d="M16 2.5L19.9 10.6L28.8 11.8L22.3 18L23.9 26.8L16 22.5L8.1 26.8L9.7 18L3.2 11.8L12.1 10.6L16 2.5Z"
-                fill="#FFE282"
-                stroke="#D9A726"
+                fill="#FFB52E"
+                stroke="#5B4558"
                 strokeWidth="2.2"
                 strokeLinejoin="round"
               />
             </svg>
-            <span className="font-display text-xl font-bold text-[#6B506E] tabular-nums">
+            <span className="font-display text-xl font-bold text-[#5B4558] tabular-nums">
               {stardust}
             </span>
           </div>
@@ -302,7 +294,7 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                 onChangePlacedStickers([]);
               }}
               aria-label="Clear stickers"
-              className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#9A7F9E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+              className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
             >
               <RotateCcw className="w-7 h-7 stroke-[2.5]" />
             </motion.button>
@@ -316,7 +308,7 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                 setConfettiBurst((k) => k + 1);
               }}
               aria-label="Celebrate sticker scene"
-              className="w-16 h-16 rounded-full bg-[#FF9BB8] border-[3px] border-white text-white toy-btn-shadow flex items-center justify-center cursor-pointer"
+              className="w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
             >
               <Camera className="w-8 h-8 stroke-[2.5]" />
             </motion.button>
