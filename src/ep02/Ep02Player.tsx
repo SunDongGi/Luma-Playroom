@@ -26,6 +26,7 @@ import {
 } from './art/Ep02Characters';
 import { Ep02CloudRainScene } from './scenes/Ep02CloudRainScene';
 import { Ep02SproutColoringScene } from './scenes/Ep02SproutColoringScene';
+import { Ep02FlowerBubblesScene } from './scenes/Ep02FlowerBubblesScene';
 import { Ep02SceneId } from './schema';
 
 interface Ep02PlayerProps {
@@ -35,7 +36,7 @@ interface Ep02PlayerProps {
   onReachedScene?: (sceneId: Ep02SceneId) => void;
 }
 
-type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's4' | 's5' | 's5_done';
+type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's4' | 's5' | 's6' | 'completed';
 
 export const Ep02Player: React.FC<Ep02PlayerProps> = ({
   globalSubscriptionUnlocked,
@@ -63,7 +64,7 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
   // s3: 아침 햇살 나누어 주기
   const [s3Sunlit, setS3Sunlit] = useState(false);
   // s5: 새싹 색칠 결과 (s6 꽃 피우기에 색상 전달)
-  const [, setSproutFills] = useState<Record<string, string>>({});
+  const [sproutFills, setSproutFills] = useState<Record<string, string>>({});
 
   // 음성 세션당 1회 재생 가드 (동일 세션 내 중복 발화 방지)
   const spokenIdsRef = useRef<Set<string>>(new Set());
@@ -112,6 +113,14 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
       const s5 = data.scenes.find((s) => s.id === 's5');
       if (s5) speakOnceInSession(s5.narration.id, s5.narration.speaker, s5.narration.text);
       onReachedScene?.('s5');
+    } else if (view === 's6') {
+      if (!unlocked) {
+        setView('preview_ending');
+        return;
+      }
+      const s6 = data.scenes.find((s) => s.id === 's6');
+      if (s6) speakOnceInSession(s6.narration.id, s6.narration.speaker, s6.narration.text);
+      onReachedScene?.('s6');
     }
   }, [view, data, unlocked]);
 
@@ -181,7 +190,7 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
       ? 0
       : view === 'preview_ending' || view === 's3' || view === 's4'
       ? 1
-      : view === 's5'
+      : view === 's5' || view === 's6'
       ? 2
       : 3;
 
@@ -451,22 +460,41 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
               onComplete={(colored) => {
                 setSproutFills(colored);
                 setConfettiKey((k) => k + 1);
-                setView('s5_done');
+                setView('s6');
               }}
             />
           )}
 
-          {/* s5 완료 임시 마무리 (다음 작업 #12~#13에서 s6·도감 저장으로 이어짐) */}
-          {view === 's5_done' && (
+          {/* s6: 꽃 피우기와 방울 5개 (bubble_pop 에피소드 모듈, 섬광 초당 3회 이하) */}
+          {view === 's6' && (
+            <Ep02FlowerBubblesScene
+              common={data.common}
+              sproutFills={sproutFills}
+              targetBubbles={data.scenes.find((s) => s.id === 's6')?.targetBubbles ?? 5}
+              onComplete={() => {
+                setConfettiKey((k) => k + 1);
+                setView('completed');
+              }}
+            />
+          )}
+
+          {/* s6 완료 엔딩 (13번에서 꽃 스티커 도감 저장 연결) */}
+          {view === 'completed' && (
             <motion.div
-              key="ep02-s5-done"
+              key="ep02-completed"
+              data-ep02-completed="true"
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               className="relative w-full h-full max-w-3xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow flex flex-col items-center justify-center gap-6"
             >
-              <Sparkles className="w-16 h-16 text-[#5B4558] fill-[#FFB52E]" />
+              <div className="flex items-center gap-3">
+                {[0, 1, 2].map((i) => (
+                  <Star key={i} className="w-12 h-12 fill-[#FFB52E] stroke-[#5B4558] stroke-[2.2]" />
+                ))}
+              </div>
               <button
                 type="button"
+                data-ep02-action="finish-exit"
                 onClick={onExit}
                 aria-label="돌아가기"
                 className="w-[96px] h-[96px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-pointer"
