@@ -1,0 +1,13 @@
+{
+  "appId": "com.lumaplayroom.app",
+  "appName": "Luma Playroom",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

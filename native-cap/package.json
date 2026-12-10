@@ -1,0 +1,20 @@
+{
+  "name": "luma-playroom-native-cap",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Luma Playroom Capacitor iOS/Android 오프라인 번들 빌드 시험(결제 플러그인 제외)",
+  "scripts": {
+    "sync:web": "node scripts/sync-web.mjs",
+    "cap:sync": "npm run sync:web && npx cap sync",
+    "build:android": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "build:ios:sim": "npm run cap:sync && xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath ios/DerivedData CODE_SIGNING_ALLOWED=NO build"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/ios": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}
