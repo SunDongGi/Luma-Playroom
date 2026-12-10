@@ -221,6 +221,20 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   const [draggingBlanket, setDraggingBlanket] = useState<{ x: number; y: number } | null>(null);
   const bedFairyRef = useRef<HTMLDivElement | null>(null);
 
+  // v2-T4: 반응 동작(히끅·꿈틀·하품) + 전환 중 입력 차단(1→2, 4→5, 5→6) + 표정 3종 순환(연속 동일 방지)
+  const [mongsilMotion, setMongsilMotion] = useState<'idle' | 'hiccup' | 'wiggle' | 'yawn'>('idle');
+  const [isStepTransitioning, setIsStepTransitioning] = useState<boolean>(false);
+  const [expressionIndex, setExpressionIndex] = useState<number>(0);
+  const EXPRESSION_CYCLE = ['happy', 'surprised', 'cozy'] as const;
+  const activeExpression = EXPRESSION_CYCLE[expressionIndex];
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  const advanceExpression = () => {
+    setExpressionIndex((prev) => (prev + 1) % EXPRESSION_CYCLE.length);
+  };
+
   // 하단 자막 & 폭죽
   const [activeLine, setActiveLine] = useState<NarrationLine | null>(null);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
@@ -301,14 +315,19 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   // 1단계 도입: 흑백 몽실 쓰다듬기
   // ---------------------------------------------------------------------------
   const handlePetMongsil = () => {
-    if (introPetted) return;
+    if (introPetted || isStepTransitioning) return;
     resetIdle();
     setIntroPetted(true);
+    setMongsilMotion('hiccup'); // 0.3초 이내 히끅 반응
+    advanceExpression();
+    setIsStepTransitioning(true); // 1→2 전환 중 입력 차단 (<= 3초)
     triggerTouchFeedback('harp', 2);
     setConfettiBurst((k) => k + 1);
     narrationManager.speak(episode.scripts.intro.complete);
 
     window.setTimeout(() => {
+      setMongsilMotion('idle');
+      setIsStepTransitioning(false);
       onAdvanceStep();
     }, 1500);
   };
@@ -470,7 +489,11 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleConfirmHouse = () => {
+    if (isStepTransitioning) return;
     resetIdle();
+    setMongsilMotion('yawn'); // 집 완성 시 하품 반응
+    advanceExpression();
+    setIsStepTransitioning(true); // 5→6 전환 중 입력 차단 (<= 3초)
     triggerTouchFeedback('celebrate');
     const built: EpisodeHouseState = {
       roofStyle,
@@ -486,6 +509,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     narrationManager.speak(episode.scripts.build_house.complete);
 
     window.setTimeout(() => {
+      setMongsilMotion('idle');
+      setIsStepTransitioning(false);
       onAdvanceStep();
     }, 1600);
   };
@@ -650,8 +675,13 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
       data-episode-player={episode.id}
       data-episode-round={currentRoundConfig.roundId}
       data-episode-step={currentStep}
+      data-mongsil-motion={mongsilMotion}
+      data-mongsil-expression={activeExpression}
+      data-step-transitioning={isStepTransitioning ? 'true' : 'false'}
       style={{ touchAction: 'none' }}
-      className={`relative w-full h-full ${stageBgClass} flex flex-col justify-between overflow-hidden touch-none transition-colors duration-1000`}
+      className={`relative w-full h-full ${stageBgClass} flex flex-col justify-between overflow-hidden touch-none transition-colors duration-1000 ${
+        isStepTransitioning ? 'pointer-events-none' : ''
+      }`}
     >
       <ConfettiStars burstKey={confettiBurst} originX={50} originY={46} count={46} />
 
@@ -784,7 +814,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               {/* 마을 파노라마 일러스트 레이어 (원경 구름 언덕 · 중경 꽃밭 · 전경 호수 — 회색 아이콘 버튼 제거) */}
               <motion.div
                 animate={
-                  zoomedAreaId === 'cloud'
+                  prefersReducedMotion
+                    ? { scale: 1, x: '0%', y: '0%' }
+                    : zoomedAreaId === 'cloud'
                     ? { scale: 1.16, x: '9%', y: '7%' }
                     : zoomedAreaId === 'flower'
                     ? { scale: 1.16, x: '0%', y: '-3%' }
@@ -1130,8 +1162,16 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                       whileHover={{ scale: 1.08 }}
                       whileTap={{ scale: 0.92 }}
                       onClick={() => {
+                        if (isStepTransitioning) return;
+                        setIsStepTransitioning(true);
+                        setMongsilMotion('wiggle');
+                        advanceExpression();
                         triggerTouchFeedback('harp', 3);
-                        onAdvanceStep();
+                        window.setTimeout(() => {
+                          setMongsilMotion('idle');
+                          setIsStepTransitioning(false);
+                          onAdvanceStep();
+                        }, 650);
                       }}
                       className="w-24 h-24 rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
                     >
