@@ -1348,50 +1348,42 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           )}
 
           {/* =============================================================== */}
-          {/* 6단계 잠자리 엔딩 (bedtime_ending): 노을→밤하늘, 이불 덮기, 2화 예고 */}
+          {/* 6단계 잠자리 엔딩 (bedtime_ending): ep02 아침 방과 동일 배치 + 따뜻한 밤 조명 + 이불 위 씨앗 2회 반짝 예고 */}
           {/* =============================================================== */}
           {currentStep === 'bedtime_ending' && (
             <motion.div
               key="step-bedtime"
+              data-bedroom-lighting={isNightSky ? 'night' : 'warm-dusk'}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative w-full h-full max-w-4xl flex flex-col items-center justify-between py-2"
+              className="relative w-full h-full max-w-4xl rounded-[38px] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden flex flex-col items-center justify-between py-4 px-6 bg-[#FFF9F2]"
             >
-              {/* 밤하늘 반짝이 달 + 2화 노란 요정 은은한 실루엣 예고 */}
-              <div className="w-full flex items-start justify-between px-6">
-                <motion.div
-                  animate={{ y: [0, -6, 0] }}
-                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-                  className="w-16 h-16 rounded-full bg-[#FFE282] border-[4px] border-white shadow-lg flex items-center justify-center"
-                >
-                  <Moon className="w-9 h-9 fill-white stroke-[#5B4558] stroke-[2.2]" />
-                </motion.div>
+              {/* 조명 레이어 2개 (따뜻한 아침/노을 베이스 + 따뜻한 밤 무드등 레이어, 무서운 그림자 없음) */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FFF3D8]/70 via-[#FFEBF0]/55 to-[#FFFDF8]"
+              />
+              <div
+                aria-hidden="true"
+                style={{ opacity: isNightSky ? 0.72 : 0.18 }}
+                className="pointer-events-none absolute inset-0 transition-opacity duration-1000 bg-[radial-gradient(circle_at_50%_38%,rgba(255,226,130,0.48)_0%,rgba(166,148,214,0.42)_65%,rgba(128,116,178,0.52)_100%)]"
+              />
 
-                <AnimatePresence>
-                  {showNextTeaser && (
-                    <motion.div
-                      data-next-fairy-teaser="ep02"
-                      initial={{ opacity: 0, scale: 0.7 }}
-                      animate={{ opacity: 0.85, scale: 1 }}
-                      transition={{ duration: 0.9 }}
-                      className="w-24 h-24 rounded-full bg-white/20 border-2 border-dashed border-[#FFE282] p-2 flex items-center justify-center"
-                    >
-                      <svg viewBox="0 0 240 230" className="w-full h-full">
-                        <g fill="#FFE282" fillOpacity="0.45" stroke="#FFE282" strokeWidth="5">
-                          <path d="M72 88 C44 76 24 90 28 112 C22 128 36 146 58 140 Z" />
-                          <path d="M168 88 C196 76 216 90 212 112 C218 128 204 146 182 140 Z" />
-                          <circle cx="120" cy="100" r="46" />
-                          <path d="M78 148 C68 156 68 184 84 196 C100 208 140 208 156 196 C172 184 172 156 162 148 Z" />
-                        </g>
-                      </svg>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+              {/* 상단 따뜻한 밤하늘 달 (잠금·가격·날짜 표현 없음) */}
+              <div className="relative z-10 w-full flex items-start justify-between px-4">
+                <motion.div
+                  animate={prefersReducedMotion ? undefined : { y: [0, -6, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center"
+                >
+                  <Moon className="w-9 h-9 fill-[#FFFDF8] stroke-[#5B4558] stroke-[2.2]" />
+                </motion.div>
+                <div className="w-[72px] h-[72px]" aria-hidden="true" />
               </div>
 
-              {/* 포근한 구름 침대 위 몽실 (+ 덮어 준 파스텔 이불) */}
-              <div ref={bedFairyRef} className="relative w-[300px] h-[250px] flex items-center justify-center">
+              {/* 포근한 구름 침대 위 몽실 (ep02 아침 방과 동일 중앙 배치) + 덮인 이불 + 이불 위 씨앗 2회 반짝 */}
+              <div ref={bedFairyRef} className="relative z-10 w-[300px] h-[250px] flex items-center justify-center">
                 <div className="w-full h-full">
                   <ColoringArtworkSvg
                     templateId={artwork.templateId}
@@ -1410,9 +1402,44 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                       initial={{ y: 80, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
                       transition={{ type: 'spring', stiffness: 180, damping: 18 }}
-                      className="pointer-events-none absolute bottom-1 inset-x-4 h-[108px] rounded-t-[44px] rounded-b-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white shadow-lg flex items-center justify-center"
+                      className="pointer-events-none absolute bottom-1 inset-x-4 h-[108px] rounded-t-[44px] rounded-b-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center"
                     >
-                      <Star className="w-9 h-9 fill-[#FFE282] stroke-white stroke-[2]" />
+                      <Star className="w-9 h-9 fill-[#FFB52E] stroke-[#5B4558] stroke-[2.2]" />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* 별 3 카드 전에 이불 위로 작은 빛이 톡 떨어지며 반짝 씨앗이 반쯤 보이며 두 번 반짝 */}
+                <AnimatePresence>
+                  {showNextTeaser && (
+                    <motion.div
+                      data-next-fairy-teaser="ep02"
+                      data-ending-seed-peek="true"
+                      initial={{ y: -24, opacity: 0, scale: 0.5 }}
+                      animate={{
+                        y: 0,
+                        opacity: [0, 1, 0.55, 1],
+                        scale: [0.6, 1.12, 0.96, 1.05],
+                      }}
+                      transition={{ duration: 1.1, ease: 'easeOut' }}
+                      className="pointer-events-none absolute bottom-[88px] right-8 z-20 w-16 h-16 flex items-center justify-center"
+                    >
+                      <svg viewBox="0 0 80 80" className="w-full h-full overflow-visible">
+                        {/* 반쯤 보이는 반짝 씨앗 실루엣 */}
+                        <path
+                          d="M40 16 C56 30 62 48 54 60 C46 66 34 66 26 60 C18 48 24 30 40 16 Z"
+                          fill="#FFB52E"
+                          stroke={INK}
+                          strokeWidth="4.5"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d="M40 4 L43 12 L51 14 L43 16 L40 24 L37 16 L29 14 L37 12 Z"
+                          fill="#FFFDF8"
+                          stroke={INK}
+                          strokeWidth="2"
+                        />
+                      </svg>
                     </motion.div>
                   )}
                 </AnimatePresence>
