@@ -3,6 +3,13 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Home } from 'lucide-react';
 import { ColoredArtworkData, FAIRY_RAINBOW_PALETTE } from '../assets/themes/cloud-rainbow';
 import { ENTITLEMENTS_CONFIG } from '../config/entitlements';
+import {
+  REACTION_KIT,
+  ReactionAudioLimiter,
+  ReactionSparkleLimiter,
+  makeReactionKey,
+} from '../engine/reactionKit';
+import { MujiArt } from '../ep02/art/Ep02Characters';
 import { ColoringArtworkSvg } from './ColoringTemplates';
 import { soundEngine } from '../utils/soundEngine';
 
@@ -39,13 +46,21 @@ interface BubbleItem {
   id: number;
   x: number;       // percentage 8..92
   y: number;       // percentage 0..115
-  size: number;    // px (92..130)
+  size: number;    // px (94 / 112 / 130 — 3단계 크기)
+  sizeTier: 'small' | 'medium' | 'large';
   speed: number;   // % per second
   swayAmp: number;
   swayPhase: number;
   themeIdx: number;
   charm: BubbleCharm;
 }
+
+const BUBBLE_SIZE_TIERS = [
+  { tier: 'small' as const, size: 94, pitchOffset: 5 },
+  { tier: 'medium' as const, size: 112, pitchOffset: 3 },
+  { tier: 'large' as const, size: 130, pitchOffset: 0 },
+];
+const MUJI_COOLDOWN_MS = 30000;
 
 interface PopBurst {
   id: number;
@@ -137,23 +152,29 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
   const idRef = useRef<number>(1);
   const colorSeqRef = useRef<number>(0);
   const greetingTimerRef = useRef<number | null>(null);
+  const mujiTimerRef = useRef<number | null>(null);
+  const lastMujiAtRef = useRef<number>(-MUJI_COOLDOWN_MS);
+  const audioLimiterRef = useRef(new ReactionAudioLimiter());
+  const sparkleLimiterRef = useRef(new ReactionSparkleLimiter());
+  const [showMujiPeek, setShowMujiPeek] = useState<boolean>(false);
 
   useEffect(() => {
     return () => {
-      if (greetingTimerRef.current) {
-        window.clearTimeout(greetingTimerRef.current);
-      }
+      if (greetingTimerRef.current) window.clearTimeout(greetingTimerRef.current);
+      if (mujiTimerRef.current) window.clearTimeout(mujiTimerRef.current);
     };
   }, []);
 
   const createBubble = (initialY?: number, initialX?: number): BubbleItem => {
     const id = idRef.current++;
     const themeIdx = colorSeqRef.current++ % RAINBOW_THEMES.length;
+    const tierDef = BUBBLE_SIZE_TIERS[id % BUBBLE_SIZE_TIERS.length];
     return {
       id,
       x: initialX ?? 10 + Math.random() * 80,
       y: initialY ?? 104 + Math.random() * 14,
-      size: 94 + Math.round(Math.random() * 34),
+      size: tierDef.size,
+      sizeTier: tierDef.tier,
       speed: 6.8 + Math.random() * 4.4,
       swayAmp: 1.6 + Math.random() * 2.2,
       swayPhase: Math.random() * Math.PI * 2,
@@ -202,8 +223,29 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
   const handlePopBubble = (bubble: BubbleItem, e: React.PointerEvent) => {
     e.stopPropagation();
     soundEngine.unlock();
-    soundEngine.playBubblePop(bubble.themeIdx);
+
+    // 크기 3단계에 따른 음 높이 + 반응 키트 소리 동시 4개 / 같은 음 80ms 간격 제한
+    const tierOffset =
+      bubble.sizeTier === 'small' ? 5 : bubble.sizeTier === 'medium' ? 3 : 0;
+    const noteIdx = (bubble.themeIdx + tierOffset) % 7;
+    const sfxKey = makeReactionKey('sfx', 'bubble', 'pop', `${bubble.sizeTier}_${noteIdx}`);
+    if (audioLimiterRef.current.canPlay(sfxKey)) {
+      soundEngine.playBubblePop(noteIdx);
+    }
     onEarnStardust(ENTITLEMENTS_CONFIG.BUBBLE_POP_STARDUST_REWARD);
+
+    // 별 방울 팝 시 무지 등장 (1마리, 30초 간격)
+    if (bubble.charm === 'star' && !showMujiPeek) {
+      const now = performance.now();
+      if (now - lastMujiAtRef.current >= MUJI_COOLDOWN_MS) {
+        lastMujiAtRef.current = now;
+        setShowMujiPeek(true);
+        if (mujiTimerRef.current) window.clearTimeout(mujiTimerRef.current);
+        mujiTimerRef.current = window.setTimeout(() => {
+          setShowMujiPeek(false);
+        }, REACTION_KIT.COMPLETE_DURATION_MS);
+      }
+    }
 
     // 해당 색상의 구름 요정이 이미 마을에 입주해 있으면 화면 한쪽에서 얼굴을 내밀어 인사!
     const residentFairy = villageFairies[bubble.themeIdx];
@@ -225,37 +267,39 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
     const theme = RAINBOW_THEMES[bubble.themeIdx];
     const displayX = bubble.x + Math.sin(bubble.swayPhase) * bubble.swayAmp;
 
-    // Sparkly 7-color rainbow confetti burst!
-    const particles = Array.from({ length: 12 }, (_, idx) => {
-      const angle = (Math.PI * 2 * idx) / 12 + (Math.random() - 0.5) * 0.35;
-      const dist = 48 + Math.random() * 58;
-      const shapes: Array<'star' | 'heart' | 'dot'> = ['star', 'heart', 'dot'];
-      return {
-        dx: Math.cos(angle) * dist,
-        dy: Math.sin(angle) * dist,
-        color: RAINBOW_THEMES[(bubble.themeIdx + idx) % RAINBOW_THEMES.length].confetti,
-        shape: shapes[idx % 3],
-        rot: (Math.random() - 0.5) * 260,
-      };
-    });
-
+    // 반짝임 초당 3회 이하 & 화면 파티클 총합 24개 상한 유지 (버스트당 6개 × 최대 4버스트 = 24개)
     const burstId = idRef.current++;
     setBubbles((prev) => prev.filter((b) => b.id !== bubble.id));
-    setBursts((prev) => [
-      ...prev.slice(-14),
-      {
-        id: burstId,
-        x: displayX,
-        y: bubble.y,
-        size: bubble.size,
-        borderColor: theme.border,
-        particles,
-      },
-    ]);
 
-    window.setTimeout(() => {
-      setBursts((prev) => prev.filter((burst) => burst.id !== burstId));
-    }, 820);
+    if (sparkleLimiterRef.current.canFlash()) {
+      const particles = Array.from({ length: 6 }, (_, idx) => {
+        const angle = (Math.PI * 2 * idx) / 6 + (Math.random() - 0.5) * 0.3;
+        const dist = 46 + Math.random() * 52;
+        return {
+          dx: Math.cos(angle) * dist,
+          dy: Math.sin(angle) * dist,
+          color: RAINBOW_THEMES[(bubble.themeIdx + idx) % RAINBOW_THEMES.length].confetti,
+          shape: REACTION_KIT.PARTICLE_KINDS[idx % 3],
+          rot: (Math.random() - 0.5) * 240,
+        };
+      });
+
+      setBursts((prev) => [
+        ...prev.slice(-3),
+        {
+          id: burstId,
+          x: displayX,
+          y: bubble.y,
+          size: bubble.size,
+          borderColor: theme.border,
+          particles,
+        },
+      ]);
+
+      window.setTimeout(() => {
+        setBursts((prev) => prev.filter((burst) => burst.id !== burstId));
+      }, 820);
+    }
   };
 
   // Tapping open sky gently spawns a fresh rainbow bubble right there!
@@ -290,6 +334,23 @@ export const SoundBubblePop: React.FC<SoundBubblePopProps> = ({
           </svg>
         </div>
       </div>
+
+      {/* 별 방울 팝 시 무지 깜짝 등장 (1마리, 30초 간격, 2.5초 표시) */}
+      <AnimatePresence>
+        {showMujiPeek && (
+          <motion.div
+            key="muji-peek"
+            data-bubble-muji-peek="true"
+            initial={{ x: -160, opacity: 0, rotate: -10 }}
+            animate={{ x: 0, opacity: 1, rotate: 0 }}
+            exit={{ x: -160, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 240, damping: 18 }}
+            className="pointer-events-none fixed bottom-5 left-5 z-30 w-40 h-36 rounded-[30px] bg-white/95 border-[3px] border-[#5B4558] toy-card-shadow p-2 flex items-center justify-center"
+          >
+            <MujiArt />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Top-Left Big Home Button (Zero Text) */}
       <div className="relative z-30 p-4 sm:p-5 inline-block" onPointerDown={(e) => e.stopPropagation()}>
