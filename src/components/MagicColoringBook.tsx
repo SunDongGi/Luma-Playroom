@@ -33,6 +33,7 @@ import {
   TemplateThumbnail,
 } from './ColoringTemplates';
 import { ConfettiStars } from './ConfettiStars';
+import { FingerGuideHint } from './FingerGuideHint';
 import { soundEngine } from '../utils/soundEngine';
 
 export interface EpisodeColoringModeProps {
@@ -40,6 +41,14 @@ export interface EpisodeColoringModeProps {
   partSteps: [WakeColoringPartStep, WakeColoringPartStep, WakeColoringPartStep];
   /** 분홍 계열 색칠 시 더 풍성한 반짝이 파티클을 내는 색상 목록 */
   pinkBoostHexes: string[];
+  /** 상단 라운드 별 표시 통일용 (2단계마다 1개, 화면 전환 시 리셋 금지) */
+  completedRounds: Array<1 | 2 | 3>;
+  /** 현재 진행 중인 라운드 번호 */
+  currentRoundId: 1 | 2 | 3;
+  /** 5초 시각 힌트 대기 시간(ms) */
+  hintVisualMs?: number;
+  /** 10초 자동 채움 대기 시간(ms) */
+  autoFillMs?: number;
   /** 파츠 단계(0→1→2) 진행 시 콜백 */
   onPartStepChange?: (nextStepIndex: number, artwork: ColoredArtworkData) => void;
   /** 3단계 완료 및 한 바퀴 회전 축하 연출 직후 콜백 */
@@ -149,10 +158,12 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       return loadInitialDrafts();
     });
 
-  // 에피소드 3단계(몸 → 구름 귀 → 장식) 진행 상태
+  // 에피소드 3단계(몸 → 구름 귀 → 장식) 진행 상태 + 5초 힌트 / 10초 자동 채움
   const [episodePartStepIdx, setEpisodePartStepIdx] = useState<number>(0);
   const [episodeSpinning, setEpisodeSpinning] = useState<boolean>(false);
   const [episodeWiggleKey, setEpisodeWiggleKey] = useState<number>(0);
+  const [episodeIdleTick, setEpisodeIdleTick] = useState<number>(0);
+  const [showEpisodeColorHint, setShowEpisodeColorHint] = useState<boolean>(false);
   const episodeCompletedRef = useRef<boolean>(false);
 
   // '살아나기' 축하 화면 상태
@@ -184,7 +195,29 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
     episodeMode && episodePartStepIdx < 3 ? episodeMode.partSteps[episodePartStepIdx] : null;
   const highlightedRegionIds = currentEpisodePartStep ? currentEpisodePartStep.regionIds : [];
 
-  /** 에피소드 3단계에서 현재 하이라이트된 파츠(몸→구름 귀→장식)가 칠해졌을 때 별 점등 및 진행 처리 */
+  /** 에피소드 3단계 전체 영역 중 색칠된 비율 계산 (80% 이상이면 완료 허용) */
+  const countColoredRegions = (art: ColoredArtworkData, allRegionIds: string[]): number => {
+    return allRegionIds.filter(
+      (id) => Boolean(art.fills[id]) || (art.strokesByRegion[id]?.length ?? 0) > 0
+    ).length;
+  };
+
+  /** 에피소드 3단계 완료 연출 트리거 */
+  const completeEpisodeColoring = (finalArtwork: ColoredArtworkData) => {
+    if (!episodeMode || episodeCompletedRef.current) return;
+    episodeCompletedRef.current = true;
+    setShowEpisodeColorHint(false);
+    setEpisodePartStepIdx(3);
+    setEpisodeSpinning(true);
+    setConfettiBurst((k) => k + 1);
+    soundEngine.playCelebration();
+    episodeMode.onPartStepChange?.(3, finalArtwork);
+    window.setTimeout(() => {
+      episodeMode.onEpisodeComplete(finalArtwork);
+    }, 1500);
+  };
+
+  /** 에피소드 3단계에서 현재 하이라이트된 파츠(몸→구름 귀→장식)가 칠해졌을 때 진행 처리 (80% 완화 포함) */
   const handleEpisodePartTouched = (
     regionId: string,
     updatedArtwork: ColoredArtworkData,
@@ -194,6 +227,9 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
   ) => {
     if (!episodeMode || episodeCompletedRef.current) return;
 
+    setShowEpisodeColorHint(false);
+    setEpisodeIdleTick((t) => t + 1);
+
     // 분홍 계열 색칠 시 더 풍성한 반짝이 파티클 추가 발사
     const isPinkBoost =
       tool === 'rainbow' || episodeMode.pinkBoostHexes.includes(usedColorHex);
@@ -201,6 +237,14 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       for (let i = 0; i < 4; i++) {
         spawnTapSparkle(clientX, clientY, i % 2 === 0 ? '#FF9BB8' : '#FFE282', 64);
       }
+    }
+
+    // 전체 영역의 80% 이상을 칠했으면 가는 영역에 막히지 않고 즉시 완료
+    const allRegions = episodeMode.partSteps.flatMap((s) => s.regionIds);
+    const coloredCount = countColoredRegions(updatedArtwork, allRegions);
+    if (allRegions.length > 0 && coloredCount / allRegions.length >= 0.8) {
+      completeEpisodeColoring(updatedArtwork);
+      return;
     }
 
     const activeStep = episodeMode.partSteps[episodePartStepIdx];
@@ -212,17 +256,69 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
     episodeMode.onPartStepChange?.(nextIdx, updatedArtwork);
 
     if (nextIdx >= 3) {
-      episodeCompletedRef.current = true;
-      setEpisodeSpinning(true);
-      setConfettiBurst((k) => k + 1);
-      soundEngine.playCelebration();
-      window.setTimeout(() => {
-        episodeMode.onEpisodeComplete(updatedArtwork);
-      }, 1500);
+      completeEpisodeColoring(updatedArtwork);
     } else {
       soundEngine.playHarpGlissando(nextIdx);
     }
   };
+
+  // 에피소드 3단계 무입력 타이머: 5초 후 남은 영역 손가락 힌트, 10초 후 남은 영역 자동 채움
+  useEffect(() => {
+    if (!episodeMode || episodeCompletedRef.current || episodePartStepIdx >= 3) {
+      setShowEpisodeColorHint(false);
+      return;
+    }
+
+    const hintMs = episodeMode.hintVisualMs ?? 5000;
+    const autoMs = episodeMode.autoFillMs ?? 10000;
+
+    setShowEpisodeColorHint(false);
+    const hintTimer = window.setTimeout(() => {
+      setShowEpisodeColorHint(true);
+    }, hintMs);
+
+    const autoTimer = window.setTimeout(() => {
+      if (episodeCompletedRef.current) return;
+      const activeStep = episodeMode.partSteps[episodePartStepIdx];
+      if (!activeStep) return;
+
+      // 현재 단계의 미채색 영역을 기본 추천색으로 부드럽게 자동 채움
+      const filledFills: Record<string, string> = { ...currentArtwork.fills };
+      activeStep.regionIds.forEach((rId) => {
+        if (!filledFills[rId]) {
+          filledFills[rId] = activeStep.defaultFillHex;
+        }
+      });
+
+      const autoArtwork: ColoredArtworkData = {
+        ...currentArtwork,
+        fills: filledFills,
+        updatedAt: Date.now(),
+      };
+
+      setArtworksByTemplate((prev) => ({
+        ...prev,
+        [templateId]: autoArtwork,
+      }));
+      setShowEpisodeColorHint(false);
+      setEpisodeWiggleKey((k) => k + 1);
+
+      const nextIdx = episodePartStepIdx + 1;
+      setEpisodePartStepIdx(nextIdx);
+      episodeMode.onPartStepChange?.(nextIdx, autoArtwork);
+
+      if (nextIdx >= 3) {
+        completeEpisodeColoring(autoArtwork);
+      } else {
+        soundEngine.playHarpGlissando(nextIdx);
+      }
+    }, autoMs);
+
+    return () => {
+      window.clearTimeout(hintTimer);
+      window.clearTimeout(autoTimer);
+    };
+  }, [episodeMode, episodePartStepIdx, episodeIdleTick, templateId]);
 
   // 작품 상태(ColoredArtworkData)가 바뀔 때마다 로컬 스토리지에 직렬화 저장
   useEffect(() => {
@@ -639,28 +735,30 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
-        {/* 에피소드 3단계 모드: 진행 별 3개 (몸 → 구름 귀 → 장식) / 자유 모드: 7색 도안 선택기 */}
+        {/* 에피소드 3단계 모드: 라운드 진행 별 3개 통일 (2단계마다 1개, 리셋 금지) / 자유 모드: 7색 도안 선택기 */}
         {episodeMode ? (
           <div
-            data-wake-coloring-stars={episodePartStepIdx}
+            data-episode-rounds-progress={episodeMode.completedRounds.join(',')}
             data-wake-part-step={currentEpisodePartStep?.partKey ?? 'done'}
-            className="flex items-center gap-3.5 bg-white/90 px-6 py-2.5 rounded-full border-2 border-[#F8CEE0] shadow-xs"
-            aria-label={`색칠 진행 별 ${episodePartStepIdx} / 3`}
+            className="flex items-center gap-3.5 bg-white/90 px-6 py-2.5 rounded-full border-2 border-[#EADAEF] shadow-xs"
+            aria-label={`라운드 ${episodeMode.currentRoundId} / 3`}
           >
-            {[0, 1, 2].map((sIdx) => {
-              const lit = sIdx < episodePartStepIdx;
+            {([1, 2, 3] as const).map((roundId) => {
+              const done = episodeMode.completedRounds.includes(roundId);
+              const current = episodeMode.currentRoundId === roundId;
               return (
                 <motion.div
-                  key={sIdx}
-                  data-wake-star={sIdx}
-                  animate={lit ? { scale: [1, 1.35, 1], rotate: [0, 14, 0] } : { scale: 1 }}
-                  transition={{ duration: 0.45 }}
+                  key={roundId}
+                  data-round-badge={roundId}
+                  animate={current ? { scale: [1, 1.15, 1] } : { scale: 1 }}
+                  transition={current ? { duration: 1.8, repeat: Infinity } : undefined}
                 >
                   <Star
-                    className="w-9 h-9"
-                    fill={lit ? '#FFE282' : '#EFE7F2'}
-                    stroke={lit ? '#D9A726' : '#D2C2D9'}
-                    strokeWidth={2.2}
+                    className="w-8 h-8"
+                    fill={done ? '#FFE282' : 'none'}
+                    stroke={done ? '#5B4558' : current ? '#E688B0' : '#B5A3B8'}
+                    strokeWidth={2.4}
+                    strokeDasharray={done ? undefined : '4 3'}
                   />
                 </motion.div>
               );
@@ -884,6 +982,25 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               onPointerCancel={handleSvgPointerUp}
             />
           </motion.div>
+
+          {/* 에피소드 3단계 5초 무입력 시 남은 영역 손가락 가이드 힌트 */}
+          {episodeMode && showEpisodeColorHint && currentEpisodePartStep && (
+            <div
+              data-wake-coloring-hint={currentEpisodePartStep.partKey}
+              className="pointer-events-none absolute inset-0 z-20"
+            >
+              <FingerGuideHint
+                visible={true}
+                className={
+                  currentEpisodePartStep.partKey === 'body'
+                    ? 'absolute left-[50%] top-[62%] -translate-x-1/2 -translate-y-1/2'
+                    : currentEpisodePartStep.partKey === 'ears'
+                    ? 'absolute left-[29%] top-[44%] -translate-x-1/2 -translate-y-1/2'
+                    : 'absolute left-[50%] top-[22%] -translate-x-1/2 -translate-y-1/2'
+                }
+              />
+            </div>
+          )}
 
           {/* 터치·드래그 시 피어오르는 별가루 파티클 */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">

@@ -194,7 +194,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
   // 4단계 함께 놀기 (꽃 3개 물주기 + 미니게임 선택)
   const [wateredFlowers, setWateredFlowers] = useState<number[]>([]);
-  const [fairyPos, setFairyPos] = useState<{ x: number; y: number }>({ x: 50, y: 34 });
+  const [fairyPos, setFairyPos] = useState<{ x: number; y: number }>({ x: 50, y: 24 });
   const [wateringTargetIdx, setWateringTargetIdx] = useState<number | null>(null);
   const [draggingWishFairy, setDraggingWishFairy] = useState(false);
   const [activeMiniGame, setActiveMiniGame] = useState<'puzzle' | 'bubbles' | null>(null);
@@ -267,7 +267,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     } else if (currentStep === 'play_wish') {
       setWateredFlowers([]);
       setActiveMiniGame(null);
-      setFairyPos({ x: 50, y: 34 });
+      setFairyPos({ x: 50, y: 24 });
       narrationManager.speak(episode.scripts.play_wish.enter);
     } else if (currentStep === 'build_house') {
       setHousePlaced(false);
@@ -382,9 +382,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     if (wateredFlowers.includes(flowerIdx)) return;
     resetIdle();
     const targets = [
-      { x: 24, y: 66 },
-      { x: 50, y: 70 },
-      { x: 76, y: 66 },
+      { x: 24, y: 52 },
+      { x: 50, y: 54 },
+      { x: 76, y: 52 },
     ];
     setFairyPos({ x: targets[flowerIdx].x, y: targets[flowerIdx].y - 22 });
     setWateringTargetIdx(flowerIdx);
@@ -547,6 +547,10 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           episodeMode={{
             partSteps: episode.wakeColoringParts,
             pinkBoostHexes: episode.themeBoostColors,
+            completedRounds,
+            currentRoundId: currentRoundConfig.roundId,
+            hintVisualMs: currentRoundConfig.hintVisualSec * 1000,
+            autoFillMs: 10000,
             onPartStepChange: (nextIdx, updatedArt) => {
               resetIdle();
               setArtwork(updatedArt);
@@ -656,27 +660,31 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           <Home className="w-8 h-8 stroke-[2.5]" />
         </motion.button>
 
-        {/* 3라운드 진행 표시 별 3개 (라운드 완료마다 자동 저장) */}
+        {/* 3라운드 진행 표시 별 3개 (2단계마다 1개 · 라운드 완료 시에만 점등, 화면 전환 시 리셋 금지) */}
         <div
           data-episode-rounds-progress={completedRounds.join(',')}
           className="flex items-center gap-3.5 bg-white/88 px-6 py-2.5 rounded-full border-2 border-[#EADAEF] shadow-xs"
           aria-label={`라운드 ${currentRoundConfig.roundId} / 3`}
         >
           {([1, 2, 3] as const).map((roundId) => {
-            const done = completedRounds.includes(roundId);
-            const current = currentRoundConfig.roundId === roundId;
+            const done =
+              completedRounds.includes(roundId) ||
+              (roundId === 3 && currentStep === 'bedtime_ending' && showEndingCard);
+            const current = currentRoundConfig.roundId === roundId && !done;
             return (
               <motion.div
                 key={roundId}
                 data-round-badge={roundId}
-                animate={current ? { scale: [1, 1.22, 1] } : { scale: 1 }}
-                transition={current ? { duration: 1.6, repeat: Infinity } : undefined}
+                data-round-done={done ? 'true' : 'false'}
+                animate={current ? { scale: [1, 1.15, 1] } : { scale: 1 }}
+                transition={current ? { duration: 1.8, repeat: Infinity } : undefined}
               >
                 <Star
                   className="w-8 h-8"
-                  fill={done || current ? '#FFE282' : '#EFE7F2'}
-                  stroke={current ? '#E688B0' : done ? '#D9A726' : '#D2C2D9'}
-                  strokeWidth={2.2}
+                  fill={done ? '#FFE282' : 'none'}
+                  stroke={done ? '#5B4558' : current ? '#E688B0' : '#B5A3B8'}
+                  strokeWidth={2.4}
+                  strokeDasharray={done ? undefined : '4 3'}
                 />
               </motion.div>
             );
@@ -951,11 +959,11 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 )}
               </motion.div>
 
-              {/* 흑백 꽃 3개 → 물 주면 분홍빛으로 개화 */}
+              {/* 흑백 꽃 3개 → 물 주면 분홍빛으로 개화 (하단 선택 버튼 3개와 겹치지 않도록 상단 여백 확보) */}
               {[
-                { idx: 0, left: '24%', top: '68%' },
-                { idx: 1, left: '50%', top: '72%' },
-                { idx: 2, left: '76%', top: '68%' },
+                { idx: 0, left: '24%', top: '52%' },
+                { idx: 1, left: '50%', top: '54%' },
+                { idx: 2, left: '76%', top: '52%' },
               ].map((fl) => {
                 const bloomed = wateredFlowers.includes(fl.idx);
                 return (
@@ -1306,12 +1314,14 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   animate={{ scale: 1, opacity: 1 }}
                   className="flex items-center gap-5 bg-white/90 border-[4px] border-white rounded-[36px] px-7 py-3.5 toy-card-shadow"
                 >
-                  {/* 별 보상 뱃지 */}
-                  <div className="flex items-center gap-2 pr-2">
-                    <Star className="w-9 h-9 fill-[#FFE282] stroke-[#D9A726] stroke-[2]" />
-                    <span className="font-display text-2xl font-bold text-[#5B4558] tabular-nums">
-                      +{episode.starReward}
-                    </span>
+                  {/* 별 보상 아이콘 (숫자·글자 제거, 별 아이콘만 표시) */}
+                  <div className="flex items-center gap-1.5 pr-1" aria-label="별 보상">
+                    {[0, 1, 2].map((sIdx) => (
+                      <Star
+                        key={sIdx}
+                        className="w-8 h-8 fill-[#FFE282] stroke-[#5B4558] stroke-[2.2]"
+                      />
+                    ))}
                   </div>
 
                   {/* 마을 자유 놀이로 이동 */}
