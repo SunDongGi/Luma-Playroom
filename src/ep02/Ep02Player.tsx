@@ -24,6 +24,7 @@ import {
   MujiArt,
   SparkleSeedArt,
 } from './art/Ep02Characters';
+import { Ep02CloudRainScene } from './scenes/Ep02CloudRainScene';
 import { Ep02SceneId } from './schema';
 
 interface Ep02PlayerProps {
@@ -33,7 +34,7 @@ interface Ep02PlayerProps {
   onReachedScene?: (sceneId: Ep02SceneId) => void;
 }
 
-type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's3_done';
+type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's4' | 's4_done';
 
 export const Ep02Player: React.FC<Ep02PlayerProps> = ({
   globalSubscriptionUnlocked,
@@ -92,6 +93,14 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
       const s3 = data.scenes.find((s) => s.id === 's3');
       if (s3) speakOnceInSession(s3.narration.id, s3.narration.speaker, s3.narration.text);
       onReachedScene?.('s3');
+    } else if (view === 's4') {
+      if (!unlocked) {
+        setView('preview_ending');
+        return;
+      }
+      const s4 = data.scenes.find((s) => s.id === 's4');
+      if (s4) speakOnceInSession(s4.narration.id, s4.narration.speaker, s4.narration.text);
+      onReachedScene?.('s4');
     }
   }, [view, data, unlocked]);
 
@@ -126,7 +135,7 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
     soundEngine.playCelebration();
     setConfettiKey((k) => k + 1);
     window.setTimeout(() => {
-      setView('s3_done');
+      setView('s4');
     }, 1000);
   };
 
@@ -157,7 +166,11 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
   }
 
   const completedStars =
-    view === 's1' ? 0 : view === 's2' ? 0 : view === 'preview_ending' ? 1 : view === 's3' ? 1 : 2;
+    view === 's1' || view === 's2'
+      ? 0
+      : view === 'preview_ending' || view === 's3' || view === 's4'
+      ? 1
+      : 2;
 
   const handleSeedDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (s2Planted) return;
@@ -406,10 +419,21 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
             </motion.div>
           )}
 
-          {/* s3 완료 임시 마무리 (다음 작업 #10~#13에서 s4~s6로 이어짐) */}
-          {view === 's3_done' && (
+          {/* s4: 구름 비 (cloud_rain) — 둥실을 씨앗 위로 끌면 자동 비 */}
+          {view === 's4' && (
+            <Ep02CloudRainScene
+              common={data.common}
+              onComplete={() => {
+                setConfettiKey((k) => k + 1);
+                setView('s4_done');
+              }}
+            />
+          )}
+
+          {/* s4 완료 임시 마무리 (다음 작업 #11~#13에서 s5~s6로 이어짐) */}
+          {view === 's4_done' && (
             <motion.div
-              key="ep02-s3-done"
+              key="ep02-s4-done"
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               className="relative w-full h-full max-w-3xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow flex flex-col items-center justify-center gap-6"
