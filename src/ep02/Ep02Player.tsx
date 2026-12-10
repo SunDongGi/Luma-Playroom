@@ -25,6 +25,7 @@ import {
   SparkleSeedArt,
 } from './art/Ep02Characters';
 import { Ep02CloudRainScene } from './scenes/Ep02CloudRainScene';
+import { Ep02SproutColoringScene } from './scenes/Ep02SproutColoringScene';
 import { Ep02SceneId } from './schema';
 
 interface Ep02PlayerProps {
@@ -34,7 +35,7 @@ interface Ep02PlayerProps {
   onReachedScene?: (sceneId: Ep02SceneId) => void;
 }
 
-type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's4' | 's4_done';
+type Ep02View = 's1' | 's2' | 'preview_ending' | 's3' | 's4' | 's5' | 's5_done';
 
 export const Ep02Player: React.FC<Ep02PlayerProps> = ({
   globalSubscriptionUnlocked,
@@ -61,6 +62,8 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
 
   // s3: 아침 햇살 나누어 주기
   const [s3Sunlit, setS3Sunlit] = useState(false);
+  // s5: 새싹 색칠 결과 (s6 꽃 피우기에 색상 전달)
+  const [, setSproutFills] = useState<Record<string, string>>({});
 
   // 음성 세션당 1회 재생 가드 (동일 세션 내 중복 발화 방지)
   const spokenIdsRef = useRef<Set<string>>(new Set());
@@ -101,6 +104,14 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
       const s4 = data.scenes.find((s) => s.id === 's4');
       if (s4) speakOnceInSession(s4.narration.id, s4.narration.speaker, s4.narration.text);
       onReachedScene?.('s4');
+    } else if (view === 's5') {
+      if (!unlocked) {
+        setView('preview_ending');
+        return;
+      }
+      const s5 = data.scenes.find((s) => s.id === 's5');
+      if (s5) speakOnceInSession(s5.narration.id, s5.narration.speaker, s5.narration.text);
+      onReachedScene?.('s5');
     }
   }, [view, data, unlocked]);
 
@@ -170,7 +181,9 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
       ? 0
       : view === 'preview_ending' || view === 's3' || view === 's4'
       ? 1
-      : 2;
+      : view === 's5'
+      ? 2
+      : 3;
 
   const handleSeedDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (s2Planted) return;
@@ -425,15 +438,28 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
               common={data.common}
               onComplete={() => {
                 setConfettiKey((k) => k + 1);
-                setView('s4_done');
+                setView('s5');
               }}
             />
           )}
 
-          {/* s4 완료 임시 마무리 (다음 작업 #11~#13에서 s5~s6로 이어짐) */}
-          {view === 's4_done' && (
+          {/* s5: 새싹 색칠 (sprout_coloring) — 5색 한 번 탭 채우기 + 80% 완료 + 5초 힌트/10초 자동 채움 */}
+          {view === 's5' && (
+            <Ep02SproutColoringScene
+              common={data.common}
+              palette={data.scenes.find((s) => s.id === 's5')?.palette ?? []}
+              onComplete={(colored) => {
+                setSproutFills(colored);
+                setConfettiKey((k) => k + 1);
+                setView('s5_done');
+              }}
+            />
+          )}
+
+          {/* s5 완료 임시 마무리 (다음 작업 #12~#13에서 s6·도감 저장으로 이어짐) */}
+          {view === 's5_done' && (
             <motion.div
-              key="ep02-s4-done"
+              key="ep02-s5-done"
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               className="relative w-full h-full max-w-3xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow flex flex-col items-center justify-center gap-6"
