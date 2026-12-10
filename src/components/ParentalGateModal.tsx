@@ -10,6 +10,7 @@ interface ParentalGateModalProps {
   subtitlesEnabled: boolean;
   onToggleDailyLimit: () => void;
   onToggleSubtitles: () => void;
+  onOpenEp02Debug?: () => void;
   onClose: () => void;
   onUnlockAll: () => void;
   onResetLock: () => void;
@@ -32,6 +33,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   subtitlesEnabled,
   onToggleDailyLimit,
   onToggleSubtitles,
+  onOpenEp02Debug,
   onClose,
   onUnlockAll,
   onResetLock,
@@ -379,6 +381,34 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                       {subtitlesEnabled ? '켜짐' : '꺼짐'}
                     </button>
                   </div>
+
+                  {onOpenEp02Debug && (
+                    <>
+                      <div className="h-[1px] bg-[#EADAEF]" />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-left">
+                          <div className="text-sm font-semibold text-[#4E3D4F]">
+                            EP2 개발 디버그 진입
+                          </div>
+                          <div className="text-xs text-[#826D85]">
+                            ep02.json 로더·권한 토글(isUnlocked) 확인용
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          data-open-ep02-debug="true"
+                          onClick={() => {
+                            soundEngine.playTap(6);
+                            onClose();
+                            onOpenEp02Debug();
+                          }}
+                          className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-[#FFE282] text-[#5B4558] font-semibold text-xs cursor-pointer"
+                        >
+                          열기
+                        </button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 {/* Secondary Actions: Restore Purchases (+ Optional Demo Lock Reset if already unlocked) */}

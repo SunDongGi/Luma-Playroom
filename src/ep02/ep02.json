@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "episodeId": "ep02",
+  "episodeNumber": 2,
+  "title": "2화 · 반짝 씨앗의 아침",
+  "themeColor": "#FFE282",
+  "accentColor": "#FFB52E",
+  "storagePrefix": "ep02_",
+  "previewAllowedScenes": ["s1", "s2"],
+  "common": {
+    "snapRadiusPx": 110,
+    "returnDurationMs": 280,
+    "hintVisualSec": 5,
+    "autoAssistSec": 10,
+    "maxFlashPerSec": 3,
+    "silentFallbackOnAudioError": true
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "kind": "morning_seed",
+      "requiresUnlock": false,
+      "narration": {
+        "id": "ep02-s1-enter",
+        "speaker": "narrator",
+        "text": "다음 날 아침, 몽실이 눈을 뜨니 무지개 이불 위에 반짝 씨앗 하나가 놓여 있어요."
+      },
+      "hint": {
+        "id": "ep02-s1-hint",
+        "speaker": "fairy",
+        "text": "이불 위 반짝 씨앗을 살살 만져 볼까?"
+      }
+    },
+    {
+      "id": "s2",
+      "kind": "plant_seed",
+      "requiresUnlock": false,
+      "narration": {
+        "id": "ep02-s2-enter",
+        "speaker": "fairy",
+        "text": "포근한 흙 화분에 반짝 씨앗을 심어 줄래?"
+      },
+      "hint": {
+        "id": "ep02-s2-hint",
+        "speaker": "fairy",
+        "text": "씨앗을 화분 위로 데려가거나 톡 눌러 봐!"
+      }
+    },
+    {
+      "id": "s3",
+      "kind": "sunlight_wake",
+      "requiresUnlock": true,
+      "narration": {
+        "id": "ep02-s3-enter",
+        "speaker": "narrator",
+        "text": "따뜻한 아침 햇살을 씨앗에게 나누어 줄까요?"
+      },
+      "hint": {
+        "id": "ep02-s3-hint",
+        "speaker": "fairy",
+        "text": "반짝이는 해님을 톡 눌러 봐!"
+      }
+    },
+    {
+      "id": "s4",
+      "kind": "cloud_rain",
+      "requiresUnlock": true,
+      "narration": {
+        "id": "ep02-s4-enter",
+        "speaker": "narrator",
+        "text": "몽글 구름이 촉촉한 빗방울을 내려 주고 싶대요."
+      },
+      "hint": {
+        "id": "ep02-s4-hint",
+        "speaker": "fairy",
+        "text": "구름을 톡톡 눌러 비를 내려 줘!"
+      }
+    },
+    {
+      "id": "s5",
+      "kind": "sprout_coloring",
+      "requiresUnlock": true,
+      "palette": ["#A3E0B5", "#FFE282", "#FF9BB8", "#96D6F5", "#D5B5F7"],
+      "narration": {
+        "id": "ep02-s5-enter",
+        "speaker": "fairy",
+        "text": "새싹에게 예쁜 색깔을 선물해 줄래?"
+      },
+      "hint": {
+        "id": "ep02-s5-hint",
+        "speaker": "fairy",
+        "text": "원하는 색을 고르고 새싹을 톡 눌러 봐!"
+      }
+    },
+    {
+      "id": "s6",
+      "kind": "flower_bubbles",
+      "requiresUnlock": true,
+      "targetBubbles": 5,
+      "narration": {
+        "id": "ep02-s6-enter",
+        "speaker": "narrator",
+        "text": "우와, 꽃이 활짝 피었어요! 반짝 방울 5개를 톡톡 터뜨려 볼까요?"
+      },
+      "hint": {
+        "id": "ep02-s6-hint",
+        "speaker": "fairy",
+        "text": "둥실 떠 있는 방울을 톡 터뜨려 봐!"
+      }
+    }
+  ],
+  "previewEnding": {
+    "narration": {
+      "id": "ep02-preview-end",
+      "speaker": "fairy",
+      "text": "오늘 씨앗 심기는 여기까지! 다음 이야기도 기대해 줘!"
+    }
+  },
+  "reward": {
+    "stickerId": "ep02_sparkle_flower",
+    "stickerLabel": "반짝 꽃 스티커"
+  }
+}

@@ -14,6 +14,7 @@ import { SoundBubblePop } from './components/SoundBubblePop';
 import { PlacedVillageSticker, StickerPlayground } from './components/StickerPlayground';
 import { ParentalGateModal } from './components/ParentalGateModal';
 import { ConfettiStars } from './components/ConfettiStars';
+import { Ep02DebugEntry } from './ep02/Ep02DebugEntry';
 import {
   ColoredArtworkData,
   getColoringAssetByFairyIndex,
@@ -28,7 +29,7 @@ const VILLAGE_STICKERS_KEY = 'luma_playroom_village_stickers_v2';
 const STARDUST_STORAGE_KEY = 'luma_playroom_stardust_v2';
 
 export default function App() {
-  const [screen, setScreen] = useState<GameScreen>('home');
+  const [screen, setScreen] = useState<GameScreen | 'ep02-debug'>('home');
   const [activeColoringTemplateId, setActiveColoringTemplateId] =
     useState<ColoringTemplateId>('cloud-fairy-red');
 
@@ -384,6 +385,21 @@ export default function App() {
             />
           </motion.div>
         )}
+        {screen === 'ep02-debug' && (
+          <motion.div
+            key="ep02-debug"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="w-full h-full"
+          >
+            <Ep02DebugEntry
+              globalSubscriptionUnlocked={isUnlocked}
+              onExit={() => setScreen('home')}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       <ParentalGateModal
@@ -401,6 +417,7 @@ export default function App() {
             subtitlesEnabled: !episodeEngine.state.settings.subtitlesEnabled,
           })
         }
+        onOpenEp02Debug={() => setScreen('ep02-debug')}
         onClose={() => setParentsModalOpen(false)}
         onUnlockAll={handleUnlockAll}
         onResetLock={handleResetLock}
