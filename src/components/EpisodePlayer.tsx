@@ -180,9 +180,10 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   // 1단계 도입 상태
   const [introPetted, setIntroPetted] = useState(false);
 
-  // 2단계 색 찾기 상태: 발견된 구역(revealed) → 가방에 모은 조각(collected)
+  // 2단계 색 찾기 상태: 발견된 구역(revealed) → 가방에 모은 조각(collected) + 장소 확대(1.2s 자동 복귀·입력 차단)
   const [revealedAreas, setRevealedAreas] = useState<string[]>([]);
   const [collectedShards, setCollectedShards] = useState<string[]>([]);
+  const [zoomedAreaId, setZoomedAreaId] = useState<string | null>(null);
   const [flyingShardId, setFlyingShardId] = useState<string | null>(null);
   const [draggingShard, setDraggingShard] = useState<{ id: string; x: number; y: number } | null>(
     null
@@ -311,11 +312,16 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   // 2단계 색 찾기: 구름 언덕·꽃밭·호수 터치 → 분홍 조각 등장 → 가방에 드래그/탭
   // ---------------------------------------------------------------------------
   const handleRevealArea = (areaId: string) => {
+    if (zoomedAreaId) return; // 확대 후 1.5초 이내 복귀 중 입력 차단
     resetIdle();
     triggerTouchFeedback('sparkle', revealedAreas.length + 2);
+    setZoomedAreaId(areaId);
     if (!revealedAreas.includes(areaId)) {
       setRevealedAreas((prev) => [...prev, areaId]);
     }
+    window.setTimeout(() => {
+      setZoomedAreaId(null);
+    }, 1200);
   };
 
   const collectShardIntoBag = (shardId: string) => {
@@ -758,94 +764,162 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           )}
 
           {/* =============================================================== */}
-          {/* 2단계 색 찾기 (color_hunt): 구름 언덕·꽃밭·호수 3곳 + 요정 가방  */}
+          {/* 2단계 색 찾기 (color_hunt): 마을 파노라마(원경·중경·전경) + 투명 터치 영역 분리 */}
           {/* =============================================================== */}
           {currentStep === 'color_hunt' && (
             <motion.div
               key="step-color-hunt"
+              data-panorama-stage="true"
+              data-zoomed-area={zoomedAreaId ?? 'none'}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/55 border-[3px] border-[#E7D8EC] overflow-hidden"
+              className="relative w-full h-full max-w-4xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden"
             >
-              {/* 흑백 배경 풍경 */}
-              <svg
-                viewBox="0 0 900 460"
-                preserveAspectRatio="xMidYMax slice"
-                className="pointer-events-none absolute inset-0 w-full h-full grayscale opacity-60"
+              {/* 마을 파노라마 일러스트 레이어 (원경 구름 언덕 · 중경 꽃밭 · 전경 호수 — 회색 아이콘 버튼 제거) */}
+              <motion.div
+                animate={
+                  zoomedAreaId === 'cloud'
+                    ? { scale: 1.16, x: '9%', y: '7%' }
+                    : zoomedAreaId === 'flower'
+                    ? { scale: 1.16, x: '0%', y: '-3%' }
+                    : zoomedAreaId === 'lake'
+                    ? { scale: 1.16, x: '-9%', y: '-2%' }
+                    : { scale: 1, x: '0%', y: '0%' }
+                }
+                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                className="pointer-events-none absolute inset-0"
               >
-                <path d="M0 320 Q220 250 450 315 T900 295 L900 460 L0 460 Z" fill="#E3E0E8" />
-                <ellipse cx="700" cy="360" rx="145" ry="56" fill="#D2D6E2" />
-              </svg>
+                <svg
+                  viewBox="0 0 900 460"
+                  preserveAspectRatio="xMidYMax slice"
+                  className="w-full h-full"
+                >
+                  {/* 하늘 & 원경 언덕 */}
+                  <rect width="900" height="460" fill="#F4F2F8" />
+                  <path
+                    d="M0 300 Q210 210 430 285 T900 260 L900 460 L0 460 Z"
+                    fill={revealedAreas.length >= 2 ? '#E4F5E8' : '#E3E0E8'}
+                  />
 
-              {/* 3곳 상호작용 포인트: 구름 언덕 / 꽃밭 / 호수 */}
+                  {/* 장소 1: 원경 구름 언덕 (고르지 않은 장소 2초마다 흔들림) */}
+                  <motion.g
+                    data-panorama-art="cloud"
+                    animate={
+                      !revealedAreas.includes('cloud')
+                        ? { rotate: [0, -2.5, 2.5, 0] }
+                        : { rotate: 0 }
+                    }
+                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
+                    style={{ transformOrigin: '200px 140px' }}
+                  >
+                    <path
+                      d="M115 170 C90 170 82 145 96 130 C108 116 128 112 144 120 C162 94 210 92 232 116 C256 112 284 128 282 152 C280 166 264 170 248 170 Z"
+                      fill={revealedAreas.includes('cloud') ? '#FFE4EF' : '#ECEAEF'}
+                      stroke={INK}
+                      strokeWidth="5"
+                      strokeLinejoin="round"
+                    />
+                  </motion.g>
+
+                  {/* 장소 2: 중경 꽃밭 (고르지 않은 장소 2초마다 흔들림) */}
+                  <motion.g
+                    data-panorama-art="flower"
+                    animate={
+                      !revealedAreas.includes('flower')
+                        ? { rotate: [0, 3, -3, 0] }
+                        : { rotate: 0 }
+                    }
+                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
+                    style={{ transformOrigin: '468px 275px' }}
+                  >
+                    <ellipse
+                      cx="468"
+                      cy="308"
+                      rx="118"
+                      ry="44"
+                      fill={revealedAreas.includes('flower') ? '#D7F2DF' : '#DCD9E2'}
+                      stroke={INK}
+                      strokeWidth="4.5"
+                    />
+                    {[420, 468, 516].map((cx, fIdx) => (
+                      <g key={cx}>
+                        <line x1={cx} y1="296" x2={cx} y2="258" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />
+                        <circle
+                          cx={cx}
+                          cy={250 - (fIdx === 1 ? 8 : 0)}
+                          r="16"
+                          fill={revealedAreas.includes('flower') ? '#FF9BB8' : '#CFCBD6'}
+                          stroke={INK}
+                          strokeWidth="4.5"
+                        />
+                        <circle cx={cx} cy={250 - (fIdx === 1 ? 8 : 0)} r="6" fill="#FFB52E" />
+                      </g>
+                    ))}
+                  </motion.g>
+
+                  {/* 장소 3: 전경 호수 (고르지 않은 장소 2초마다 흔들림) */}
+                  <motion.g
+                    data-panorama-art="lake"
+                    animate={
+                      !revealedAreas.includes('lake')
+                        ? { scale: [1, 1.04, 1] }
+                        : { scale: 1 }
+                    }
+                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
+                    style={{ transformOrigin: '702px 248px' }}
+                  >
+                    <ellipse
+                      cx="702"
+                      cy="248"
+                      rx="116"
+                      ry="52"
+                      fill={revealedAreas.includes('lake') ? '#BCE5FA' : '#D5D8E2'}
+                      stroke={INK}
+                      strokeWidth="5"
+                    />
+                    <path
+                      d="M648 246 Q674 234 700 246 T752 246"
+                      fill="none"
+                      stroke="#FFFFFF"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                    />
+                  </motion.g>
+                </svg>
+              </motion.div>
+
+              {/* 그림과 분리된 투명 터치 영역 (>= 96x96px, 가장자리 5% 금지) */}
               {episode.colorHunt.spots.map((spot, idx) => {
                 const isRevealed = revealedAreas.includes(spot.id);
                 const isCollected = collectedShards.includes(spot.id);
                 const isFlying = flyingShardId === spot.id;
+                const clampedX = Math.max(12, Math.min(88, spot.x));
+                const clampedY = Math.max(16, Math.min(72, spot.y));
 
                 return (
                   <div
                     key={spot.id}
-                    style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                    style={{ left: `${clampedX}%`, top: `${clampedY}%` }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-10"
                   >
-                    {/* 구역 오브젝트 버튼 */}
-                    <motion.button
+                    <button
                       type="button"
                       data-hunt-area={spot.id}
-                      aria-label={`색 찾기 구역 ${spot.id}`}
+                      disabled={Boolean(zoomedAreaId)}
+                      aria-label={`색 찾기 장소 ${spot.id}`}
                       onClick={() => handleRevealArea(spot.id)}
-                      animate={
-                        isRevealed
-                          ? spot.shape === 'cloud'
-                            ? { scale: [1, 1.24, 1.12] }
-                            : spot.shape === 'flower'
-                            ? { rotate: [0, 12, -8, 0], scale: [1, 1.18, 1.1] }
-                            : { scale: [1, 1.15, 1] }
-                          : { scale: [1, 1.06, 1] }
-                      }
-                      transition={
-                        isRevealed
-                          ? { duration: 0.6 }
-                          : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
-                      }
-                      className={`relative w-28 h-28 rounded-[32px] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-pointer transition-colors ${
-                        isRevealed ? 'bg-[#FFF0F6]' : 'bg-[#EFECEF]'
-                      }`}
+                      className="relative w-28 h-28 rounded-full bg-transparent cursor-pointer flex items-center justify-center focus-visible:outline-4 focus-visible:outline-[#FFB52E]"
                     >
-                      {spot.shape === 'cloud' && (
-                        <Cloud
-                          className={`w-14 h-14 stroke-[2.2] ${
-                            isRevealed ? 'text-[#FF9BB8] fill-[#FFE3EE]' : 'text-[#8E8796] fill-white'
-                          }`}
-                        />
-                      )}
-                      {spot.shape === 'flower' && (
-                        <Flower2
-                          className={`w-14 h-14 stroke-[2.2] ${
-                            isRevealed ? 'text-[#FF85AB] fill-[#FFD4E5]' : 'text-[#8E8796]'
-                          }`}
-                        />
-                      )}
-                      {spot.shape === 'lake' && (
-                        <Waves
-                          className={`w-14 h-14 stroke-[2.2] ${
-                            isRevealed ? 'text-[#96D6F5]' : 'text-[#8E8796]'
-                          }`}
-                        />
-                      )}
-
                       {!isRevealed && (
-                        <Sparkles className="w-6 h-6 absolute -top-2 -right-2 text-[#FFE282] fill-[#FFE282] animate-soft-twinkle" />
+                        <Sparkles className="w-7 h-7 text-[#5B4558] fill-[#FFB52E] animate-soft-twinkle" />
                       )}
-
                       {!isRevealed && idx === 0 && revealedAreas.length === 0 && (
-                        <FingerGuideHint visible={showHint} className="absolute -bottom-6 -right-4" />
+                        <FingerGuideHint visible={showHint} className="absolute -bottom-4 -right-4" />
                       )}
-                    </motion.button>
+                    </button>
 
-                    {/* 구역 터치 후 나타나는 분홍 색 조각 (드래그 또는 탭 → 포물선으로 가방 입장) */}
+                    {/* 장소 터치 후 나타나는 분홍 색 조각 */}
                     <AnimatePresence>
                       {isRevealed && !isCollected && (
                         <motion.button
@@ -868,7 +942,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                           onPointerDown={(e) => handleShardPointerDown(spot.id, e)}
                           onPointerMove={handleShardPointerMove}
                           onPointerUp={(e) => handleShardPointerUp(spot.id, e)}
-                          className="mt-2 w-[72px] h-[72px] rounded-full bg-[#FF9BB8] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-grab active:cursor-grabbing touch-none"
+                          className="mt-1 w-[72px] h-[72px] rounded-full bg-[#FF9BB8] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-grab active:cursor-grabbing touch-none"
                         >
                           <Sparkles className="w-8 h-8 fill-[#FFB52E] text-[#5B4558]" />
                         </motion.button>
@@ -1053,23 +1127,24 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           )}
 
           {/* =============================================================== */}
-          {/* 5단계 마을 집 짓기 (build_house): 집 놓기 → 지붕·문 → 꽃밭 색복원 */}
+          {/* 5단계 노을 언덕 집 짓기 (build_house): 노을 하늘 + 언덕 회색 집 → 지붕·문·창문 불빛 */}
           {/* =============================================================== */}
           {currentStep === 'build_house' && (
             <motion.div
               key="step-build-house"
+              data-sunset-hill-stage="true"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/55 border-[3px] border-[#E7D8EC] overflow-hidden flex flex-col items-center justify-between py-5 px-6"
+              className="relative w-full h-full max-w-4xl rounded-[38px] bg-gradient-to-b from-[#FFD4BE] via-[#FFE6D8] to-[#FFF4EB] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden flex flex-col items-center justify-between py-5 px-6"
             >
-              {/* 마을 꽃밭 구역: 집 완성 시 분홍색이 서서히 물들며 색이 돌아옴 */}
+              {/* 노을 언덕 & 꽃밭 레이어 (집 완성 시 꽃밭 채도 복원) */}
               <div
                 data-flowerbed-restored={flowerbedRestored ? 'true' : 'false'}
-                className={`pointer-events-none absolute inset-x-0 bottom-0 h-40 transition-all duration-1000 ${
+                className={`pointer-events-none absolute inset-x-0 bottom-0 h-44 transition-all duration-1000 ${
                   flowerbedRestored
-                    ? 'bg-gradient-to-t from-[#FFD6E6]/90 via-[#E5F7E8]/75 to-transparent grayscale-0'
-                    : 'bg-gradient-to-t from-[#DFDCE4]/80 to-transparent grayscale'
+                    ? 'bg-gradient-to-t from-[#FFD6E6]/90 via-[#E5F7E8]/80 to-transparent grayscale-0'
+                    : 'bg-gradient-to-t from-[#DFDCE4]/85 to-transparent grayscale'
                 }`}
               />
 
