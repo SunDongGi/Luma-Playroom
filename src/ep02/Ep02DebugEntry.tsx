@@ -7,6 +7,13 @@ import { loadEp02Data } from './loader';
 import { getEp02DevUnlocked, isEpisodeUnlocked, setEp02DevUnlocked } from './entitlement';
 import { Ep02Player } from './Ep02Player';
 import {
+  EP02_PROGRESS_KEY,
+  EP02_STICKERS_KEY,
+  getVisibleEp02Stickers,
+  loadEp02Progress,
+  loadStoredEp02Stickers,
+} from './storage';
+import {
   evaluateMagneticSnap,
   getSpringReturnStyle,
   speakEp02Safely,
@@ -110,6 +117,9 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
   };
 
   const effectiveUnlocked = isEpisodeUnlocked('ep02', globalSubscriptionUnlocked);
+  const progressRecord = loadEp02Progress();
+  const storedStickers = loadStoredEp02Stickers();
+  const visibleStickers = getVisibleEp02Stickers(effectiveUnlocked);
 
   const handleToggleDevUnlock = () => {
     const next = !devUnlocked;
@@ -281,6 +291,65 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
             </div>
           </section>
         )}
+
+        {/* EP2-7 꽃 스티커 도감 (ep02_ 접두사 저장, 잠금 시 숨김·기록 유지·해제 시 복원) */}
+        <section
+          data-ep02-sticker-album="true"
+          data-visible-count={visibleStickers.length}
+          data-stored-count={storedStickers.length}
+          className="rounded-[24px] bg-white border-[3px] border-[#5B4558] p-5 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="font-semibold text-sm">
+              EP2-7 꽃 스티커 도감 (완료: {progressRecord.completed ? `${progressRecord.playCount}회` : '미완료'})
+            </div>
+            <div className="text-xs opacity-75">
+              저장 키: {EP02_PROGRESS_KEY}, {EP02_STICKERS_KEY} · 보존 {storedStickers.length}개 / 표시{' '}
+              {visibleStickers.length}개
+            </div>
+          </div>
+
+          {visibleStickers.length === 0 ? (
+            <div className="rounded-2xl bg-[#FAF4FA] border-2 border-dashed border-[#D8C6DC] p-4 text-xs text-center">
+              {storedStickers.length > 0 && !effectiveUnlocked
+                ? `잠금(해지) 상태: 도감에서 ep02 스티커 ${storedStickers.length}개 숨김 (로컬 기록은 유지됨 · 해제 시 즉시 복원)`
+                : '아직 획득한 꽃 스티커가 없습니다. EP2 플레이어 s6 완료 시 저장됩니다.'}
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              {visibleStickers.map((st) => (
+                <div
+                  key={st.id}
+                  data-ep02-sticker-item={st.id}
+                  className="flex items-center gap-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#5B4558] px-4 py-2.5"
+                >
+                  <svg viewBox="0 0 64 64" className="w-12 h-12 shrink-0">
+                    {[0, 72, 144, 216, 288].map((deg) => (
+                      <ellipse
+                        key={deg}
+                        cx="32"
+                        cy="16"
+                        rx="6"
+                        ry="9"
+                        transform={`rotate(${deg} 32 26)`}
+                        fill={st.petalColor}
+                        stroke="#5B4558"
+                        strokeWidth="2.2"
+                      />
+                    ))}
+                    <circle cx="32" cy="26" r="6" fill="#FFB52E" stroke="#5B4558" strokeWidth="2.2" />
+                    <rect x="30" y="32" width="4" height="16" rx="2" fill={st.leafColor} stroke="#5B4558" strokeWidth="2" />
+                    <path d="M22 46 L42 46 L39 58 L25 58 Z" fill={st.potColor} stroke="#5B4558" strokeWidth="2.2" />
+                  </svg>
+                  <div className="text-xs">
+                    <div className="font-bold">{st.label}</div>
+                    <div className="opacity-70">{st.id}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* 씬 목록(s1~s6) 및 잠금 상태 미리보기 */}
         {loadResult.data && (

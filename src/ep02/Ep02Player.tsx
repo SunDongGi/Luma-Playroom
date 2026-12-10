@@ -27,6 +27,7 @@ import {
 import { Ep02CloudRainScene } from './scenes/Ep02CloudRainScene';
 import { Ep02SproutColoringScene } from './scenes/Ep02SproutColoringScene';
 import { Ep02FlowerBubblesScene } from './scenes/Ep02FlowerBubblesScene';
+import { saveEp02Completion } from './storage';
 import { Ep02SceneId } from './schema';
 
 interface Ep02PlayerProps {
@@ -472,6 +473,11 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
               sproutFills={sproutFills}
               targetBubbles={data.scenes.find((s) => s.id === 's6')?.targetBubbles ?? 5}
               onComplete={() => {
+                saveEp02Completion(
+                  sproutFills,
+                  data.reward.stickerId,
+                  data.reward.stickerLabel
+                );
                 setConfettiKey((k) => k + 1);
                 setView('completed');
               }}
