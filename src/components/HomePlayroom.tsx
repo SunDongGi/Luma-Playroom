@@ -11,6 +11,9 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
+import { LightingOverlay } from './quality/QualityBase';
+import bgHomeFar from '../assets/backgrounds/bg_home_far.webp';
+import bgHomeMid from '../assets/backgrounds/bg_home_mid.webp';
 
 export type GameScreen = 'home' | 'episode' | 'coloring' | 'puzzle' | 'stickers' | 'bubbles';
 
@@ -372,74 +375,36 @@ export const HomePlayroom: React.FC<HomePlayroomProps> = ({
 
   return (
     <div className="relative w-full h-full bg-rainbow-sky flex flex-col justify-between overflow-hidden">
-      {/* Pastel Rainbow Arch, Fluffy Clouds & Gentle Floating Sparkles (Zero Text) */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        {/* Sweeping Soft Pastel Rainbow Arch across the Playroom Sky */}
-        <svg
-          viewBox="0 0 1200 520"
-          preserveAspectRatio="xMidYMin slice"
-          className="absolute inset-x-0 top-0 w-full h-[78%] opacity-65"
-        >
-          <path d="M80 480 A520 430 0 0 1 1120 480" fill="none" stroke="#FFB8CD" strokeWidth="26" />
-          <path d="M106 480 A494 404 0 0 1 1094 480" fill="none" stroke="#FFD1B3" strokeWidth="26" />
-          <path d="M132 480 A468 378 0 0 1 1068 480" fill="none" stroke="#FFF0A8" strokeWidth="26" />
-          <path d="M158 480 A442 352 0 0 1 1042 480" fill="none" stroke="#C4EED0" strokeWidth="26" />
-          <path d="M184 480 A416 326 0 0 1 1016 480" fill="none" stroke="#BBE3FA" strokeWidth="26" />
-          <path d="M210 480 A390 300 0 0 1 990 480" fill="none" stroke="#DEC6FA" strokeWidth="26" />
-        </svg>
+      {/* 18.7 홈 배경 원경·중경 일러스트 레이어 + 18.5 조명 오버레이 1개 (카드·버튼·기능 미변경) */}
+      <div
+        data-home-bg-layers="far+mid+lighting"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        aria-hidden="true"
+      >
+        {/* 원경 레이어 (하늘·무지개·먼 언덕, 32.9KB WebP) */}
+        <img
+          src={bgHomeFar}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
 
-        {/* Fluffy Pastel Clouds */}
-        <div className="absolute top-6 left-[8%] w-36 opacity-85 animate-gentle-float">
-          <svg viewBox="0 0 160 76" className="w-full h-auto">
-            <path
-              d="M32 64 C16 64 6 52 10 38 C14 24 28 18 42 22 C52 6 82 4 98 20 C114 14 136 24 138 40 C140 54 128 64 112 64 Z"
-              fill="#FFFFFF"
-            />
-          </svg>
+        {/* 중경 레이어 (좌우 동화 나무·꽃밭 언덕, 78.2KB WebP — 상단 부드러운 블렌드) */}
+        <img
+          src={bgHomeMid}
+          alt=""
+          decoding="async"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 32%, black 58%)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 32%, black 58%)',
+          }}
+          className="absolute inset-0 w-full h-full object-cover object-bottom"
+        />
+
+        {/* 18.5 공통 기반 조명 오버레이 1개 (아침 톤 + 상단 하이라이트) */}
+        <div className="absolute inset-0 z-[2]">
+          <LightingOverlay preset="morning" />
         </div>
-
-        <div
-          className="absolute top-12 right-[18%] w-32 opacity-80 animate-gentle-float"
-          style={{ animationDelay: '1.6s' }}
-        >
-          <svg viewBox="0 0 160 76" className="w-full h-auto">
-            <path
-              d="M32 64 C16 64 6 52 10 38 C14 24 28 18 42 22 C52 6 82 4 98 20 C114 14 136 24 138 40 C140 54 128 64 112 64 Z"
-              fill="#FFFFFF"
-            />
-          </svg>
-        </div>
-
-        {/* Gentle Twinkling Sparkles in the Sky */}
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          className="absolute top-14 left-[28%] animate-soft-twinkle"
-        >
-          <path d="M12 1C13 7.5 16.5 11 23 12C16.5 13 13 16.5 12 23C11 16.5 7.5 13 1 12C7.5 11 11 7.5 12 1Z" fill="#FFE282" />
-        </svg>
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          className="absolute top-20 right-[34%] animate-soft-twinkle"
-          style={{ animationDelay: '1.1s' }}
-        >
-          <path d="M12 1C13 7.5 16.5 11 23 12C16.5 13 13 16.5 12 23C11 16.5 7.5 13 1 12C7.5 11 11 7.5 12 1Z" fill="#FFA8C6" />
-        </svg>
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          className="absolute bottom-24 left-[12%] animate-soft-twinkle"
-          style={{ animationDelay: '2.2s' }}
-        >
-          <path d="M12 1C13 7.5 16.5 11 23 12C16.5 13 13 16.5 12 23C11 16.5 7.5 13 1 12C7.5 11 11 7.5 12 1Z" fill="#C9A8F7" />
-        </svg>
-
-        {/* Soft Fluffy Cloud Meadow Floor */}
-        <div className="absolute bottom-0 inset-x-0 h-20 bg-gradient-to-t from-[#FFF4F8]/90 via-[#FFF9F2]/55 to-transparent" />
       </div>
 
       {/* Top Corner Controls: Sound Toggle + Subtle Parents Gear (>=72x72px, Zero Text, plum #5B4558) */}
