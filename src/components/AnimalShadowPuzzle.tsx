@@ -4,6 +4,7 @@ import { Home, RotateCw } from 'lucide-react';
 import { AnimalPuzzleArt, PuzzlePieceId } from './AnimalPuzzleArt';
 import { ConfettiStars } from './ConfettiStars';
 import { ENTITLEMENTS_CONFIG } from '../config/entitlements';
+import { addVillageExhibitionItem } from '../engine/villageStorage';
 import { soundEngine } from '../utils/soundEngine';
 
 interface AnimalShadowPuzzleProps {
@@ -91,6 +92,11 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
         setConfettiBurst((k) => k + 1);
         setFlyingStarsKey((k) => k + 1);
         onEarnStardust(ENTITLEMENTS_CONFIG.PUZZLE_COMPLETE_STARDUST_REWARD);
+        addVillageExhibitionItem({
+          source: 'puzzle',
+          title: 'puzzle-complete',
+          accentColor: '#8CCBF2',
+        });
       }, 260);
       return () => window.clearTimeout(timer);
     }
@@ -239,6 +245,27 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
       className="relative w-full h-full bg-pastel-cream flex flex-col justify-between overflow-hidden touch-none"
     >
       <ConfettiStars burstKey={confettiBurst} originX={50} originY={42} count={46} />
+
+      {/* W3 퍼즐 완성 썸네일 0.8초 포물선 마을 이사 연출 */}
+      <AnimatePresence>
+        {flyingStarsKey > 0 && allPlaced && (
+          <motion.div
+            key={`puzzle-fly-${flyingStarsKey}`}
+            data-puzzle-fly-village="true"
+            initial={{ left: '50%', top: '48%', scale: 1, opacity: 1 }}
+            animate={{
+              left: ['50%', '72%', '90%'],
+              top: ['48%', '18%', '8%'],
+              scale: [1, 0.78, 0.3],
+              opacity: [1, 1, 0],
+            }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full bg-[#8CCBF2] border-[3px] border-[#5B4558] toy-card-shadow p-2"
+          >
+            <AnimalPuzzleArt piece="baby-unicorn" mode="colored" />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Local Heart & Star Snap Particles */}
       <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">

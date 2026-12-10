@@ -34,6 +34,7 @@ import {
 } from './ColoringTemplates';
 import { ConfettiStars } from './ConfettiStars';
 import { FingerGuideHint } from './FingerGuideHint';
+import { addVillageExhibitionItem } from '../engine/villageStorage';
 import { soundEngine } from '../utils/soundEngine';
 
 export interface EpisodeColoringModeProps {
@@ -167,8 +168,9 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
   const [showNinetySecDoneOffer, setShowNinetySecDoneOffer] = useState<boolean>(false);
   const episodeCompletedRef = useRef<boolean>(false);
 
-  // '살아나기' 축하 화면 상태
+  // '살아나기' 축하 화면 상태 + W3 0.8초 포물선 마을 이사 연출
   const [isAliveOpen, setIsAliveOpen] = useState<boolean>(false);
+  const [isFlyingToVillage, setIsFlyingToVillage] = useState<boolean>(false);
   const [sparkles, setSparkles] = useState<FloatingSparkle[]>([]);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
 
@@ -712,16 +714,26 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
     setIsAliveOpen(true);
   };
 
-  /** '마을로 보내기' 버튼 → 직렬화된 작품(ColoredArtworkData)을 마을로 전달 */
+  /** '마을로 보내기' 버튼 → 0.8초 포물선 비행 연출 + village_items 저장 + 직렬화 작품 마을 전달 */
   const handleSendToVillage = () => {
+    if (isFlyingToVillage) return;
     soundEngine.unlock();
     soundEngine.playHarpGlissando(2);
+    setIsFlyingToVillage(true);
     const snapshot: ColoredArtworkData = {
       ...currentArtwork,
       artworkId: `${currentArtwork.templateId}-${Date.now()}`,
       updatedAt: Date.now(),
     };
-    onSendToVillage(snapshot);
+    addVillageExhibitionItem({
+      source: 'coloring',
+      title: currentArtwork.templateId,
+      accentColor: '#F9A8C9',
+    });
+    window.setTimeout(() => {
+      setIsFlyingToVillage(false);
+      onSendToVillage(snapshot);
+    }, 800);
   };
 
   return (
@@ -1157,11 +1169,20 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               </motion.button>
             </div>
 
-            {/* 중앙: 아이가 칠한 면 색과 브러시 획이 그대로 붙어 살아 움직이는 구름 요정 */}
+            {/* 중앙: 아이가 칠한 면 색과 브러시 획이 그대로 붙어 살아 움직이는 구름 요정 (W3: 마을 이사 시 0.8초 포물선 비행) */}
             <motion.div
+              data-coloring-flying-village={isFlyingToVillage ? 'true' : 'false'}
               initial={{ scale: 0.65, y: 24 }}
-              animate={{ scale: 1, y: 0 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 16 }}
+              animate={
+                isFlyingToVillage
+                  ? { x: [0, 140, 280], y: [0, -150, 40], scale: [1, 0.65, 0.25], opacity: [1, 1, 0] }
+                  : { scale: 1, y: 0, x: 0, opacity: 1 }
+              }
+              transition={
+                isFlyingToVillage
+                  ? { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
+                  : { type: 'spring', stiffness: 220, damping: 16 }
+              }
               className="relative z-10 w-full max-w-[540px] flex-1 max-h-[440px] flex items-center justify-center drop-shadow-xl"
             >
               <ColoringArtworkSvg
