@@ -1,9 +1,16 @@
 // 에피소드 2 개발용 디버그 진입 화면 (EP2-1 검증용, 부모 관문 내부에서 진입)
 
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Unlock } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowLeft, CheckCircle2, Lock, Sparkles, Unlock, Volume2 } from 'lucide-react';
+import { FingerGuideHint } from '../components/FingerGuideHint';
 import { loadEp02Data } from './loader';
 import { getEp02DevUnlocked, isEpisodeUnlocked, setEp02DevUnlocked } from './entitlement';
+import {
+  evaluateMagneticSnap,
+  getSpringReturnStyle,
+  speakEp02Safely,
+  useEp02IdleAssist,
+} from './inputLayer';
 
 interface Ep02DebugEntryProps {
   globalSubscriptionUnlocked: boolean;
@@ -16,6 +23,89 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
 }) => {
   const loadResult = useMemo(() => loadEp02Data(), []);
   const [devUnlocked, setDevUnlocked] = useState<boolean>(() => getEp02DevUnlocked());
+
+  // EP2-2 공통 입력 계층 인터랙티브 검증 상태
+  const common = loadResult.data?.common;
+  const targetRef = useRef<HTMLDivElement | null>(null);
+  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [snapped, setSnapped] = useState(false);
+  const [lastStatus, setLastStatus] = useState<string>('대기 중');
+  const [speechStatus, setSpeechStatus] = useState<string>('미실행');
+
+  const idleAssist = useEp02IdleAssist({
+    active: Boolean(common) && !snapped,
+    common: common ?? {
+      snapRadiusPx: 110,
+      returnDurationMs: 280,
+      hintVisualSec: 5,
+      autoAssistSec: 10,
+      maxFlashPerSec: 3,
+      silentFallbackOnAudioError: true,
+    },
+    resetKey: snapped ? 'done' : 'active',
+    onAutoAssist: () => {
+      setSnapped(true);
+      setDragOffset({ x: 0, y: 0 });
+      setLastStatus('10초 자동 보조 발동 → 자동 스냅 완료');
+    },
+  });
+
+  const handleSeedPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (snapped) return;
+    e.preventDefault();
+    idleAssist.resetIdle();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 무시
+    }
+    dragOriginRef.current = { x: e.clientX, y: e.clientY };
+    setIsDragging(true);
+  };
+
+  const handleSeedPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !dragOriginRef.current) return;
+    setDragOffset({
+      x: e.clientX - dragOriginRef.current.x,
+      y: e.clientY - dragOriginRef.current.y,
+    });
+  };
+
+  const handleSeedPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !common) return;
+    setIsDragging(false);
+    const result = evaluateMagneticSnap(
+      { x: e.clientX, y: e.clientY },
+      targetRef.current?.getBoundingClientRect(),
+      common
+    );
+    if (result.snapped) {
+      setSnapped(true);
+      setDragOffset({ x: 0, y: 0 });
+      setLastStatus(`자석 스냅 성공 (거리 ${result.distancePx}px <= ${common.snapRadiusPx}px)`);
+    } else {
+      setDragOffset({ x: 0, y: 0 });
+      setLastStatus(
+        `원위치 복귀 (${result.returnDurationMs}ms, 거리 ${result.distancePx}px > ${common.snapRadiusPx}px)`
+      );
+    }
+  };
+
+  const handleTestSilentSpeech = async () => {
+    if (!loadResult.data) return;
+    idleAssist.resetIdle();
+    setSpeechStatus('재생 시도 중...');
+    const res = await speakEp02Safely(loadResult.data.scenes[0].narration, loadResult.data.common);
+    setSpeechStatus(
+      res.played
+        ? '음성 재생 완료'
+        : res.fallbackSilent
+        ? '음성 실패 → 무음 안전 진행 확인'
+        : '중단됨'
+    );
+  };
 
   const effectiveUnlocked = isEpisodeUnlocked('ep02', globalSubscriptionUnlocked);
 
@@ -94,6 +184,80 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
             </div>
           )}
         </section>
+
+        {/* EP2-2 공통 입력 계층 테스트 패드 (자석 스냅·원위치 복귀·5초 힌트·10초 자동 보조·무음 폴백) */}
+        {common && (
+          <section
+            data-ep02-input-sandbox="true"
+            className="rounded-[24px] bg-white border-[3px] border-[#5B4558] p-5 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-semibold text-sm">
+                EP2-2 공통 입력 계층 테스트 ({lastStatus})
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleTestSilentSpeech}
+                  className="min-h-11 px-3 rounded-full border-2 border-[#5B4558] bg-[#FAF4FA] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  <span>음성/무음 테스트 ({speechStatus})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSnapped(false);
+                    setDragOffset({ x: 0, y: 0 });
+                    setLastStatus('초기화됨');
+                    idleAssist.resetIdle();
+                  }}
+                  className="min-h-11 px-3 rounded-full border-2 border-[#5B4558] bg-white text-xs font-semibold cursor-pointer"
+                >
+                  리셋
+                </button>
+              </div>
+            </div>
+
+            <div className="relative h-40 rounded-2xl bg-[#FAF4FA] border-2 border-[#E7D8EC] flex items-center justify-between px-10 overflow-hidden">
+              {/* 드래그 씨앗 */}
+              <div
+                data-ep02-drag-seed="true"
+                onPointerDown={handleSeedPointerDown}
+                onPointerMove={handleSeedPointerMove}
+                onPointerUp={handleSeedPointerUp}
+                style={{
+                  touchAction: 'none',
+                  transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)`,
+                  ...(isDragging ? {} : getSpringReturnStyle(common)),
+                }}
+                className={`relative w-20 h-20 rounded-full border-[3px] border-[#5B4558] flex items-center justify-center cursor-grab active:cursor-grabbing ${
+                  snapped ? 'opacity-35 bg-[#E7D8EC]' : 'bg-[#FFB52E]'
+                }`}
+              >
+                <Sparkles className="w-8 h-8 text-[#5B4558]" />
+                <FingerGuideHint
+                  visible={idleAssist.showVisualHint && !snapped}
+                  className="absolute -bottom-5 -right-5"
+                />
+              </div>
+
+              {/* 자석 스냅 타깃 */}
+              <div
+                ref={targetRef}
+                data-ep02-snap-target="true"
+                data-snapped={snapped ? 'true' : 'false'}
+                className={`w-24 h-24 rounded-full border-[3px] border-dashed flex items-center justify-center text-xs font-bold ${
+                  snapped
+                    ? 'bg-[#A3E0B5] border-[#5B4558]'
+                    : 'bg-white border-[#5B4558]/60'
+                }`}
+              >
+                {snapped ? '스냅 완료!' : `타깃 (${common.snapRadiusPx}px)`}
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* 씬 목록(s1~s6) 및 잠금 상태 미리보기 */}
         {loadResult.data && (
