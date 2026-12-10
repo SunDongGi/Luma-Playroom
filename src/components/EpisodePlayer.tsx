@@ -38,6 +38,13 @@ import { AnimalShadowPuzzle } from './AnimalShadowPuzzle';
 import { SoundBubblePop } from './SoundBubblePop';
 import { ConfettiStars } from './ConfettiStars';
 import { FingerGuideHint } from './FingerGuideHint';
+import { GroundShadow, LightingOverlay } from './quality/QualityBase';
+import bgEp01S1GrayMeadow from '../assets/backgrounds/bg_ep01_s1_gray_meadow.webp';
+import bgEp01S2VillageGray from '../assets/backgrounds/bg_ep01_s2_village_gray.webp';
+import bgEp01S2VillageColor from '../assets/backgrounds/bg_ep01_s2_village_color.webp';
+import bgEp01S4FlowerField from '../assets/backgrounds/bg_ep01_s4_flower_field.webp';
+import bgEp01S5SunsetHill from '../assets/backgrounds/bg_ep01_s5_sunset_hill.webp';
+import bgBedroomNight from '../assets/backgrounds/bg_bedroom_night.webp';
 
 interface EpisodePlayerProps {
   episode: EpisodeDefinition;
@@ -795,20 +802,25 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               exit={{ opacity: 0 }}
               className="relative w-full h-full max-w-4xl flex items-center justify-center"
             >
-              {/* 흑백 필터가 걸린 마을 배경 */}
-              <div
-                className={`pointer-events-none absolute inset-0 rounded-[40px] overflow-hidden transition-all duration-700 ${
-                  introPetted ? 'grayscale-[45%]' : 'grayscale'
+              {/* 40번: 1단계 회색 풀밭 수채화 배경 (미세 패럴랙스 3px + 아침 조명) */}
+              <motion.div
+                data-ep01-bg="s1_gray_meadow"
+                animate={prefersReducedMotion ? undefined : { x: [-3, 3, -3] }}
+                transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+                className={`pointer-events-none absolute -inset-1 rounded-[40px] overflow-hidden transition-all duration-700 ${
+                  introPetted ? 'grayscale-[35%]' : 'grayscale-[85%]'
                 }`}
               >
-                <svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMax slice" className="w-full h-full opacity-55">
-                  <rect x="380" y="190" width="140" height="170" rx="10" fill="#ECEAEF" stroke="#7A7582" strokeWidth="4" />
-                  <path d="M366 196 L450 116 L534 196 Z" fill="#D5D1DC" stroke="#7A7582" strokeWidth="4" />
-                  <path d="M0 370 Q240 310 460 365 T900 350 L900 460 L0 460 Z" fill="#E0DDE6" />
-                </svg>
-              </div>
+                <img
+                  src={bgEp01S1GrayMeadow}
+                  alt=""
+                  className="w-full h-full object-cover object-center"
+                />
+                <LightingOverlay preset="morning" />
+              </motion.div>
 
-              {/* 웅크려 울고 있는 흑백 요정 '몽실' (터치 시 고개 들고 미소) */}
+              {/* 웅크려 울고 있는 흑백 요정 '몽실' (+ 18.5 바닥 그림자) */}
+              <div className="relative z-10 flex flex-col items-center">
               <motion.button
                 type="button"
                 data-episode-action="intro-pet"
@@ -841,6 +853,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 </div>
                 <FingerGuideHint visible={showHint && !introPetted} className="absolute bottom-6 right-10" />
               </motion.button>
+              <GroundShadow className="w-56 h-7 -mt-2" />
+              </div>
             </motion.div>
           )}
 
@@ -857,8 +871,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               exit={{ opacity: 0 }}
               className="relative w-full h-full max-w-4xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden"
             >
-              {/* 마을 파노라마 일러스트 레이어 (원경 구름 언덕 · 중경 꽃밭 · 전경 호수 — 회색 아이콘 버튼 제거) */}
+              {/* 40번: 2단계 마을 파노라마 수채화 배경 (회색판 → 조각 수집에 따라 컬러판 색이 돌아옴) */}
               <motion.div
+                data-ep01-bg="s2_village_gray_to_color"
                 animate={
                   prefersReducedMotion
                     ? { scale: 1, x: '0%', y: '0%' }
@@ -873,103 +888,18 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
                 className="pointer-events-none absolute inset-0"
               >
-                <svg
-                  viewBox="0 0 900 460"
-                  preserveAspectRatio="xMidYMax slice"
-                  className="w-full h-full"
-                >
-                  {/* 하늘 & 원경 언덕 */}
-                  <rect width="900" height="460" fill="#F4F2F8" />
-                  <path
-                    d="M0 300 Q210 210 430 285 T900 260 L900 460 L0 460 Z"
-                    fill={revealedAreas.length >= 2 ? '#E4F5E8' : '#E3E0E8'}
-                  />
-
-                  {/* 장소 1: 원경 구름 언덕 (고르지 않은 장소 2초마다 흔들림) */}
-                  <motion.g
-                    data-panorama-art="cloud"
-                    animate={
-                      !revealedAreas.includes('cloud')
-                        ? { rotate: [0, -2.5, 2.5, 0] }
-                        : { rotate: 0 }
-                    }
-                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
-                    style={{ transformOrigin: '200px 140px' }}
-                  >
-                    <path
-                      d="M115 170 C90 170 82 145 96 130 C108 116 128 112 144 120 C162 94 210 92 232 116 C256 112 284 128 282 152 C280 166 264 170 248 170 Z"
-                      fill={revealedAreas.includes('cloud') ? '#FFE4EF' : '#ECEAEF'}
-                      stroke={INK}
-                      strokeWidth="5"
-                      strokeLinejoin="round"
-                    />
-                  </motion.g>
-
-                  {/* 장소 2: 중경 꽃밭 (고르지 않은 장소 2초마다 흔들림) */}
-                  <motion.g
-                    data-panorama-art="flower"
-                    animate={
-                      !revealedAreas.includes('flower')
-                        ? { rotate: [0, 3, -3, 0] }
-                        : { rotate: 0 }
-                    }
-                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
-                    style={{ transformOrigin: '468px 275px' }}
-                  >
-                    <ellipse
-                      cx="468"
-                      cy="308"
-                      rx="118"
-                      ry="44"
-                      fill={revealedAreas.includes('flower') ? '#D7F2DF' : '#DCD9E2'}
-                      stroke={INK}
-                      strokeWidth="4.5"
-                    />
-                    {[420, 468, 516].map((cx, fIdx) => (
-                      <g key={cx}>
-                        <line x1={cx} y1="296" x2={cx} y2="258" stroke={INK} strokeWidth="4.5" strokeLinecap="round" />
-                        <circle
-                          cx={cx}
-                          cy={250 - (fIdx === 1 ? 8 : 0)}
-                          r="16"
-                          fill={revealedAreas.includes('flower') ? '#FF9BB8' : '#CFCBD6'}
-                          stroke={INK}
-                          strokeWidth="4.5"
-                        />
-                        <circle cx={cx} cy={250 - (fIdx === 1 ? 8 : 0)} r="6" fill="#FFB52E" />
-                      </g>
-                    ))}
-                  </motion.g>
-
-                  {/* 장소 3: 전경 호수 (고르지 않은 장소 2초마다 흔들림) */}
-                  <motion.g
-                    data-panorama-art="lake"
-                    animate={
-                      !revealedAreas.includes('lake')
-                        ? { scale: [1, 1.04, 1] }
-                        : { scale: 1 }
-                    }
-                    transition={{ duration: 0.6, repeat: Infinity, repeatDelay: 1.4 }}
-                    style={{ transformOrigin: '702px 248px' }}
-                  >
-                    <ellipse
-                      cx="702"
-                      cy="248"
-                      rx="116"
-                      ry="52"
-                      fill={revealedAreas.includes('lake') ? '#BCE5FA' : '#D5D8E2'}
-                      stroke={INK}
-                      strokeWidth="5"
-                    />
-                    <path
-                      d="M648 246 Q674 234 700 246 T752 246"
-                      fill="none"
-                      stroke="#FFFFFF"
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                    />
-                  </motion.g>
-                </svg>
+                <img
+                  src={bgEp01S2VillageGray}
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+                <img
+                  src={bgEp01S2VillageColor}
+                  alt=""
+                  style={{ opacity: Math.min(1, (revealedAreas.length * 0.25 + collectedShards.length * 0.25)) }}
+                  className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-700"
+                />
+                <LightingOverlay preset="morning" />
               </motion.div>
 
               {/* 마을 회색판 투명도 1.0 → 0.0 (조각을 모을수록 마을 채도 점진 복원) */}
@@ -1091,8 +1021,23 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/50 border-[3px] border-[#E7D8EC] overflow-hidden"
+              className="relative w-full h-full max-w-4xl rounded-[38px] bg-[#FFFDF8] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden"
             >
+              {/* 40번: 4단계 꽃밭 수채화 배경 + 아침 조명 + 미세 패럴랙스 */}
+              <motion.div
+                data-ep01-bg="s4_flower_field"
+                animate={prefersReducedMotion ? undefined : { x: [-2, 2, -2] }}
+                transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -inset-1"
+              >
+                <img
+                  src={bgEp01S4FlowerField}
+                  alt=""
+                  className="w-full h-full object-cover object-center"
+                />
+                <LightingOverlay preset="morning" />
+              </motion.div>
+
               {/* 살아난 몽실 (드래그 가능, 아이가 칠한 면 색·브러시 획 유지) */}
               <motion.div
                 data-draggable-fairy="true"
@@ -1241,8 +1186,23 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="relative w-full h-full max-w-4xl rounded-[38px] bg-gradient-to-b from-[#FFD4BE] via-[#FFE6D8] to-[#FFF4EB] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden flex flex-col items-center justify-between py-5 px-6"
+              className="relative w-full h-full max-w-4xl rounded-[38px] bg-[#FFF4EB] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden flex flex-col items-center justify-between py-5 px-6"
             >
+              {/* 40번: 5단계 노을 언덕 수채화 배경 + 노을 조명 + 미세 패럴랙스 */}
+              <motion.div
+                data-ep01-bg="s5_sunset_hill"
+                animate={prefersReducedMotion ? undefined : { x: [-3, 3, -3] }}
+                transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -inset-1"
+              >
+                <img
+                  src={bgEp01S5SunsetHill}
+                  alt=""
+                  className="w-full h-full object-cover object-center"
+                />
+                <LightingOverlay preset="sunset" />
+              </motion.div>
+
               {/* 노을 언덕 & 꽃밭 레이어 (집 완성 시 꽃밭 채도 복원) */}
               <div
                 data-flowerbed-restored={flowerbedRestored ? 'true' : 'false'}
@@ -1422,16 +1382,19 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               exit={{ opacity: 0 }}
               className="relative w-full h-full max-w-4xl rounded-[38px] border-[3px] border-[#5B4558] toy-card-shadow overflow-hidden flex flex-col items-center justify-between py-4 px-6 bg-[#FFF9F2]"
             >
-              {/* 조명 레이어 2개 (따뜻한 아침/노을 베이스 + 따뜻한 밤 무드등 레이어, 무서운 그림자 없음) */}
+              {/* 40번: 6단계 밤 침실 수채화 배경 + 따뜻한 밤 조명 오버레이 */}
               <div
+                data-ep01-bg="bedroom_night"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#FFF3D8]/70 via-[#FFEBF0]/55 to-[#FFFDF8]"
-              />
-              <div
-                aria-hidden="true"
-                style={{ opacity: isNightSky ? 0.72 : 0.18 }}
-                className="pointer-events-none absolute inset-0 transition-opacity duration-1000 bg-[radial-gradient(circle_at_50%_38%,rgba(255,226,130,0.48)_0%,rgba(166,148,214,0.42)_65%,rgba(128,116,178,0.52)_100%)]"
-              />
+                className="pointer-events-none absolute inset-0"
+              >
+                <img
+                  src={bgBedroomNight}
+                  alt=""
+                  className="w-full h-full object-cover object-center"
+                />
+                <LightingOverlay preset="night" />
+              </div>
 
               {/* 상단 따뜻한 밤하늘 달 + R1-2: 5단계에서 지은 집이 밤·엔딩에 함께 보임 */}
               <div className="relative z-10 w-full flex items-start justify-between px-4">
