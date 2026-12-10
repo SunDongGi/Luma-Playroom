@@ -164,18 +164,23 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   onRequestParents,
   onGoHome,
 }) => {
-  // 공용 작품 상태 (3단계 색칠 완료 후 4·5·6단계에서 그대로 유지!)
-  const [artwork, setArtwork] = useState<ColoredArtworkData>(
-    () =>
-      savedArtwork ?? {
-        version: 2,
-        artworkId: `${episode.coloringTemplateId}-${Date.now()}`,
-        templateId: episode.coloringTemplateId,
-        fills: {},
-        strokesByRegion: {},
-        updatedAt: Date.now(),
-      }
-  );
+  // 공용 작품 상태: 재진입 시 기본 분홍으로 시작(칠한 색은 세션 내 4~6단계 동안만 유지, 저장 덮어쓰기 금지)
+  const [artwork, setArtwork] = useState<ColoredArtworkData>(() => ({
+    version: 2,
+    artworkId: `${episode.coloringTemplateId}-${Date.now()}`,
+    templateId: episode.coloringTemplateId,
+    fills: {
+      body: '#FFF5FA',
+      head: '#FFFDFD',
+      earLeft: '#FFD4E4',
+      earRight: '#FFD4E4',
+      crestOuter: '#F9A8C9',
+      crestInner: '#FFE282',
+      tail: '#FFD4E4',
+    },
+    strokesByRegion: {},
+    updatedAt: Date.now(),
+  }));
 
   // 1단계 도입 상태
   const [introPetted, setIntroPetted] = useState(false);
@@ -889,6 +894,13 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 </svg>
               </motion.div>
 
+              {/* 마을 회색판 투명도 1.0 → 0.0 (조각을 모을수록 마을 채도 점진 복원) */}
+              <div
+                data-village-gray-overlay={Math.max(0, 1 - collectedShards.length / 3).toFixed(2)}
+                style={{ opacity: Math.max(0, 1 - collectedShards.length / 3) * 0.65 }}
+                className="pointer-events-none absolute inset-0 bg-[#9E9AA6] mix-blend-saturation transition-opacity duration-700 z-[5]"
+              />
+
               {/* 그림과 분리된 투명 터치 영역 (>= 96x96px, 가장자리 5% 금지) */}
               {episode.colorHunt.spots.map((spot, idx) => {
                 const isRevealed = revealedAreas.includes(spot.id);
@@ -1013,12 +1025,17 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 style={{ touchAction: 'none' }}
                 className="absolute z-20 -translate-x-1/2 -translate-y-1/2 w-[175px] h-[160px] cursor-grab active:cursor-grabbing"
               >
-                <ColoringArtworkSvg
-                  templateId={artwork.templateId}
-                  fills={artwork.fills}
-                  strokesByRegion={artwork.strokesByRegion}
-                  animated={true}
-                />
+                <div
+                  data-fairy-glow="true"
+                  className="w-full h-full drop-shadow-[0_0_16px_rgba(255,181,46,0.65)]"
+                >
+                  <ColoringArtworkSvg
+                    templateId={artwork.templateId}
+                    fills={artwork.fills}
+                    strokesByRegion={artwork.strokesByRegion}
+                    animated={true}
+                  />
+                </div>
                 {wateringTargetIdx !== null && (
                   <motion.div
                     initial={{ y: 0, opacity: 1 }}

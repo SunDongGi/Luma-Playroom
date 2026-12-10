@@ -158,12 +158,13 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       return loadInitialDrafts();
     });
 
-  // 에피소드 3단계(몸 → 구름 귀 → 장식) 진행 상태 + 5초 힌트 / 10초 자동 채움
+  // 에피소드 3단계(몸 → 구름 귀 → 장식) 진행 상태 + 5초 힌트 / 10초 자동 채움 / 90초 '다 됐어?' 제안
   const [episodePartStepIdx, setEpisodePartStepIdx] = useState<number>(0);
   const [episodeSpinning, setEpisodeSpinning] = useState<boolean>(false);
   const [episodeWiggleKey, setEpisodeWiggleKey] = useState<number>(0);
   const [episodeIdleTick, setEpisodeIdleTick] = useState<number>(0);
   const [showEpisodeColorHint, setShowEpisodeColorHint] = useState<boolean>(false);
+  const [showNinetySecDoneOffer, setShowNinetySecDoneOffer] = useState<boolean>(false);
   const episodeCompletedRef = useRef<boolean>(false);
 
   // '살아나기' 축하 화면 상태
@@ -319,6 +320,18 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       window.clearTimeout(autoTimer);
     };
   }, [episodeMode, episodePartStepIdx, episodeIdleTick, templateId]);
+
+  // 에피소드 3단계 90초 경과 시 '다 됐어?' 완료 제안 버튼 표시 (더 칠할 수도 있고 바로 완료 가능)
+  useEffect(() => {
+    if (!episodeMode) return;
+    setShowNinetySecDoneOffer(false);
+    const ninetyTimer = window.setTimeout(() => {
+      if (!episodeCompletedRef.current) {
+        setShowNinetySecDoneOffer(true);
+      }
+    }, 90000);
+    return () => window.clearTimeout(ninetyTimer);
+  }, [episodeMode]);
 
   // 작품 상태(ColoredArtworkData)가 바뀔 때마다 로컬 스토리지에 직렬화 저장
   useEffect(() => {
@@ -1026,6 +1039,22 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               ))}
             </AnimatePresence>
           </div>
+
+          {/* 에피소드 3단계 90초 경과 시 '다 됐어?' 선택 완료 버튼 (더 칠할 수도 있음) */}
+          {episodeMode && showNinetySecDoneOffer && !episodeSpinning && (
+            <motion.button
+              type="button"
+              data-wake-90s-done="true"
+              aria-label="다 됐어? 다음으로 가기"
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: [1, 1.08, 1], opacity: 1 }}
+              transition={{ scale: { duration: 1.6, repeat: Infinity } }}
+              onClick={() => completeEpisodeColoring(currentArtwork)}
+              className="absolute bottom-4 right-4 z-20 w-[84px] h-[84px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+            >
+              <Wand2 className="w-9 h-9 stroke-[2.5]" />
+            </motion.button>
+          )}
 
           {/* 우측 하단 반짝이는 마법봉 완료 버튼 (자유 모드 전용; 에피소드 모드는 3단계 완료 시 자동 전환) */}
           {!episodeMode && (
