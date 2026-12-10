@@ -207,11 +207,13 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   const wishStageRef = useRef<HTMLDivElement | null>(null);
   const flowerRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null]);
 
-  // 5단계 마을 집 짓기 상태
+  // 5단계 마을 집 짓기 상태 + R1-3 성(집) 드래그 스냅 지원
   const [housePlaced, setHousePlaced] = useState<boolean>(Boolean(savedHouse));
   const [roofStyle, setRoofStyle] = useState<HouseRoofStyle>(savedHouse?.roofStyle ?? 'dome');
   const [doorStyle, setDoorStyle] = useState<HouseDoorStyle>(savedHouse?.doorStyle ?? 'arch');
   const [flowerbedRestored, setFlowerbedRestored] = useState<boolean>(false);
+  const [draggingHouse, setDraggingHouse] = useState<{ x: number; y: number } | null>(null);
+  const houseSlotRef = useRef<HTMLButtonElement | null>(null);
 
   // 6단계 잠자리 엔딩 상태
   const [isNightSky, setIsNightSky] = useState<boolean>(false);
@@ -486,6 +488,50 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     resetIdle();
     triggerTouchFeedback('harp', 2);
     setHousePlaced(true);
+    setDraggingHouse(null);
+  };
+
+  const handleHousePiecePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (housePlaced) return;
+    e.preventDefault();
+    resetIdle();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 무시
+    }
+    setDraggingHouse({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleHousePiecePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingHouse || housePlaced) return;
+    setDraggingHouse({ x: e.clientX, y: e.clientY });
+    const rect = houseSlotRef.current?.getBoundingClientRect();
+    if (rect) {
+      const dist = Math.hypot(
+        e.clientX - (rect.left + rect.width / 2),
+        e.clientY - (rect.top + rect.height / 2)
+      );
+      if (dist < 150) {
+        handlePlaceHouseBase();
+      }
+    }
+  };
+
+  const handleHousePiecePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingHouse || housePlaced) return;
+    const rect = houseSlotRef.current?.getBoundingClientRect();
+    const isNear =
+      rect &&
+      Math.hypot(
+        e.clientX - (rect.left + rect.width / 2),
+        e.clientY - (rect.top + rect.height / 2)
+      ) < 180;
+    setDraggingHouse(null);
+    // 드래그 스냅 또는 톡 탭 모두 집 놓기 허용
+    if (isNear || true) {
+      handlePlaceHouseBase();
+    }
   };
 
   const handleConfirmHouse = () => {
@@ -953,7 +999,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                       disabled={Boolean(zoomedAreaId)}
                       aria-label={`색 찾기 장소 ${spot.id}`}
                       onClick={() => handleRevealArea(spot.id)}
-                      className="relative w-28 h-28 rounded-full bg-transparent cursor-pointer flex items-center justify-center focus-visible:outline-4 focus-visible:outline-[#FFB52E]"
+                      className={`relative rounded-full bg-transparent cursor-pointer flex items-center justify-center focus-visible:outline-4 focus-visible:outline-[#FFB52E] ${
+                        spot.id === 'lake' ? 'w-36 h-36' : 'w-28 h-28'
+                      }`}
                     >
                       {!isRevealed && (
                         <Sparkles className="w-7 h-7 text-[#5B4558] fill-[#FFB52E] animate-soft-twinkle" />
@@ -1205,19 +1253,20 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 }`}
               />
 
-              {/* 빈터 집 실루엣 / 완성 중인 집 */}
+              {/* 빈터 집 실루엣 / 완성 중인 집 (R1-3: 점선 칸 탭 + 성 드래그 스냅 모두 지원) */}
               <div className="relative z-10 flex-1 flex items-center justify-center w-full">
                 {!housePlaced ? (
                   <motion.button
+                    ref={houseSlotRef}
                     type="button"
                     data-house-slot="true"
                     aria-label="빈터에 집 놓기"
                     onClick={handlePlaceHouseBase}
                     animate={{ scale: [1, 1.04, 1] }}
                     transition={{ duration: 2, repeat: Infinity }}
-                    className="relative w-[240px] h-[220px] rounded-[36px] bg-white/70 border-[4px] border-dashed border-[#FF9BB8] flex items-center justify-center cursor-pointer"
+                    className="relative w-[240px] h-[220px] rounded-[36px] bg-white/70 border-[4px] border-dashed border-[#5B4558] flex items-center justify-center cursor-pointer"
                   >
-                    <Castle className="w-24 h-24 text-[#E8C5D8] stroke-[1.8]" />
+                    <Castle className="w-24 h-24 text-[#5B4558]/40 stroke-[1.8]" />
                     <FingerGuideHint visible={showHint} className="absolute -bottom-4 -right-4" />
                   </motion.button>
                 ) : (
@@ -1247,8 +1296,12 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                     aria-label="구름 집 놓기"
                     whileHover={{ scale: 1.06 }}
                     whileTap={{ scale: 0.92 }}
+                    onPointerDown={handleHousePiecePointerDown}
+                    onPointerMove={handleHousePiecePointerMove}
+                    onPointerUp={handleHousePiecePointerUp}
                     onClick={handlePlaceHouseBase}
-                    className="w-20 h-20 rounded-[24px] bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                    style={{ touchAction: 'none' }}
+                    className="w-20 h-20 rounded-[24px] bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
                   >
                     <Castle className="w-10 h-10 stroke-[2.4]" />
                   </motion.button>
@@ -1344,6 +1397,16 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   </>
                 )}
               </div>
+
+              {/* 드래그 중인 집(성) 고스트 */}
+              {draggingHouse && !housePlaced && (
+                <div
+                  style={{ left: draggingHouse.x, top: draggingHouse.y }}
+                  className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-[26px] bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] shadow-xl flex items-center justify-center"
+                >
+                  <Castle className="w-12 h-12 stroke-[2.4]" />
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -1370,7 +1433,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 className="pointer-events-none absolute inset-0 transition-opacity duration-1000 bg-[radial-gradient(circle_at_50%_38%,rgba(255,226,130,0.48)_0%,rgba(166,148,214,0.42)_65%,rgba(128,116,178,0.52)_100%)]"
               />
 
-              {/* 상단 따뜻한 밤하늘 달 (잠금·가격·날짜 표현 없음) */}
+              {/* 상단 따뜻한 밤하늘 달 + R1-2: 5단계에서 지은 집이 밤·엔딩에 함께 보임 */}
               <div className="relative z-10 w-full flex items-start justify-between px-4">
                 <motion.div
                   animate={prefersReducedMotion ? undefined : { y: [0, -6, 0] }}
@@ -1379,7 +1442,19 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 >
                   <Moon className="w-9 h-9 fill-[#FFFDF8] stroke-[#5B4558] stroke-[2.2]" />
                 </motion.div>
-                <div className="w-[72px] h-[72px]" aria-hidden="true" />
+
+                <div
+                  data-bedtime-built-house="true"
+                  className="w-24 h-22 opacity-95 drop-shadow-[0_0_12px_rgba(255,226,130,0.65)]"
+                >
+                  <FairyHouseSvg
+                    roofStyle={roofStyle}
+                    doorStyle={doorStyle}
+                    roofColor={selectedRoofOption.color}
+                    wallColor={episode.houseBuild.wallColor}
+                    doorColor={selectedDoorOption.color}
+                  />
+                </div>
               </div>
 
               {/* 포근한 구름 침대 위 몽실 (ep02 아침 방과 동일 중앙 배치) + 덮인 이불 + 이불 위 씨앗 2회 반짝 */}
@@ -1468,15 +1543,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   animate={{ scale: 1, opacity: 1 }}
                   className="flex items-center gap-5 bg-white/90 border-[4px] border-white rounded-[36px] px-7 py-3.5 toy-card-shadow"
                 >
-                  {/* 별 보상 아이콘 (숫자·글자 제거, 별 아이콘만 표시) */}
-                  <div className="flex items-center gap-1.5 pr-1" aria-label="별 보상">
-                    {[0, 1, 2].map((sIdx) => (
-                      <Star
-                        key={sIdx}
-                        className="w-8 h-8 fill-[#FFB52E] stroke-[#5B4558] stroke-[2.2]"
-                      />
-                    ))}
-                  </div>
+                  {/* R1-5: 상단 바에 별 3개가 이미 표시되므로 엔딩 카드 중복 별 제거 — 마을/홈 이동 버튼만 깔끔하게 유지 */}
 
                   {/* 마을 자유 놀이로 이동 */}
                   <motion.button

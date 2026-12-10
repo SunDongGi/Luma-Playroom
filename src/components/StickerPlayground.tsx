@@ -4,8 +4,8 @@
 //   모든 배치 상태는 localStorage에 자동 저장된다.
 
 import React, { useRef, useState } from 'react';
-import { motion } from 'motion/react';
-import { Home, Camera, RotateCcw, Lock, Sparkles } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Home, Camera, RotateCcw, Sparkles, PaintBucket, Puzzle } from 'lucide-react';
 import {
   ColoredArtworkData,
   FAIRY_RAINBOW_PALETTE,
@@ -28,6 +28,8 @@ import {
   renderPartShape,
 } from './ColoringTemplates';
 import { ConfettiStars } from './ConfettiStars';
+import { StardustJar } from './StardustJar';
+import { MongsilArt } from '../ep02/art/Ep02Characters';
 import { soundEngine } from '../utils/soundEngine';
 
 export interface PlacedVillageSticker {
@@ -124,6 +126,8 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
   const [dancingSlot, setDancingSlot] = useState<number | null>(null);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
   const [exhibitionItems] = useState<VillageExhibitionItem[]>(() => loadVillageItemsState().items);
+  const [zoomedItem, setZoomedItem] = useState<VillageExhibitionItem | null>(null);
+  const [hintUnlockTarget, setHintUnlockTarget] = useState<'coloring' | 'puzzle' | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const draggedOverThresholdRef = useRef<boolean>(false);
 
@@ -153,16 +157,22 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
       return;
     }
 
-    // 3. 잠긴 자리 터치 → 부모 관문(구독 체험 목업) 열기
-    soundEngine.playTap(1);
-    onRequestParents();
+    // 3. 잠긴 자리 터치 → R1-9: 자물쇠 대신 몽실이 갸웃하며 열리는 놀이 카드 아이콘 안내
+    soundEngine.playTap(2);
+    setHintUnlockTarget('coloring');
+    window.setTimeout(() => {
+      setHintUnlockTarget((cur) => (cur === 'coloring' ? null : cur));
+    }, 2200);
   };
 
   const handleAddSticker = (assetId: string, idx: number) => {
     soundEngine.unlock();
     if (!isStickerUnlocked(idx, isUnlocked)) {
-      soundEngine.playTap(1);
-      onRequestParents();
+      soundEngine.playTap(2);
+      setHintUnlockTarget('puzzle');
+      window.setTimeout(() => {
+        setHintUnlockTarget((cur) => (cur === 'puzzle' ? null : cur));
+      }, 2200);
       return;
     }
 
@@ -272,25 +282,8 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
             <Home className="w-8 h-8 stroke-[2.5]" />
           </motion.button>
 
-          {/* 누적 별가루 표시 (차감 없음, 아이콘 + 숫자) */}
-          <div
-            data-stardust-counter={stardust}
-            aria-label={`별가루 ${stardust}`}
-            className="h-14 px-5 rounded-full bg-white/95 border-[3px] border-[#5B4558] toy-btn-shadow flex items-center gap-2.5"
-          >
-            <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                d="M16 2.5L19.9 10.6L28.8 11.8L22.3 18L23.9 26.8L16 22.5L8.1 26.8L9.7 18L3.2 11.8L12.1 10.6L16 2.5Z"
-                fill="#FFB52E"
-                stroke="#5B4558"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span className="font-display text-xl font-bold text-[#5B4558] tabular-nums">
-              {stardust}
-            </span>
-          </div>
+          {/* R1-7: 별가루 숫자 대신 작은 유리병이 차오르는 그림 */}
+          <StardustJar stardust={stardust} />
 
           <div className="flex items-center gap-3">
             <motion.button
@@ -382,15 +375,20 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                   <EmptyFairySilhouette accentColor={accent} />
                   {unlocked ? (
                     <span
-                      className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white border-2 shadow-sm flex items-center justify-center animate-soft-twinkle"
-                      style={{ borderColor: accent }}
+                      className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white border-2 border-[#5B4558] flex items-center justify-center animate-soft-twinkle"
                     >
-                      <Sparkles className="w-4 h-4" style={{ color: accent }} />
+                      <Sparkles className="w-4 h-4 text-[#5B4558] fill-[#FFB52E]" />
                     </span>
                   ) : (
-                    <span className="absolute -top-2 -right-2 w-10 h-10 rounded-full bg-[#FFE28A] border-[3px] border-white shadow-md flex items-center justify-center">
-                      <Lock className="w-5 h-5 text-[#5B4558] stroke-[2.5]" />
-                    </span>
+                    /* R1-9: 자물쇠 제거 → 흐린 실루엣 + 2~3초마다 작은 반짝임 */
+                    <motion.span
+                      data-silhouette-twinkle="true"
+                      animate={{ opacity: [0.25, 1, 0.25], scale: [0.85, 1.15, 0.85] }}
+                      transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+                      className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-white/90 border-2 border-[#5B4558]/50 flex items-center justify-center"
+                    >
+                      <Sparkles className="w-4 h-4 text-[#5B4558] fill-[#FFB52E]" />
+                    </motion.span>
                   )}
                 </div>
               )}
@@ -438,6 +436,10 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                   if (draggedOverThresholdRef.current) return;
                   soundEngine.unlock();
                   soundEngine.playTap((slotIdx % 6) + 2);
+                  if (item) {
+                    setZoomedItem(item);
+                    setConfettiBurst((k) => k + 1);
+                  }
                 }}
                 className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center cursor-pointer transition-transform ${
                   item
@@ -446,11 +448,16 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                 }`}
               >
                 {item ? (
+                  /* R1-8: 전시 칸에 결과물 작은 그림 표시 */
                   <span
-                    className="w-9 h-9 rounded-full border-2 border-[#5B4558] flex items-center justify-center"
+                    className="w-10 h-10 rounded-full border-2 border-[#5B4558] flex items-center justify-center overflow-hidden"
                     style={{ backgroundColor: item.accentColor }}
                   >
-                    <Sparkles className="w-5 h-5 text-[#5B4558]" />
+                    {item.source === 'coloring' ? (
+                      <PaintBucket className="w-5 h-5 text-[#5B4558]" />
+                    ) : (
+                      <Puzzle className="w-5 h-5 text-[#5B4558]" />
+                    )}
                   </span>
                 ) : (
                   <svg viewBox="0 0 36 36" className="w-7 h-7" aria-hidden="true">
@@ -514,15 +521,82 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
               >
                 <StickerGraphic assetId={item.id} />
                 {!unlocked && (
-                  <span className="absolute -top-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#FFE28A] border-2 border-white shadow-sm flex items-center justify-center">
-                    <Lock className="w-3.5 h-3.5 text-[#5B4558] stroke-[2.6]" />
-                  </span>
+                  <motion.span
+                    animate={{ opacity: [0.3, 1, 0.3] }}
+                    transition={{ duration: 2.5, repeat: Infinity }}
+                    className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white/90 border-2 border-[#5B4558]/50 flex items-center justify-center"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#5B4558] fill-[#FFB52E]" />
+                  </motion.span>
                 )}
               </motion.button>
             );
           })}
         </div>
       </div>
+
+      {/* R1-8: 전시 칸 결과물 탭 시 확대 + 반짝임 오버레이 */}
+      <AnimatePresence>
+        {zoomedItem && (
+          <motion.div
+            key="exhibition-zoom"
+            data-exhibition-zoom="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setZoomedItem(null)}
+            className="fixed inset-0 z-50 bg-[#5B4558]/30 backdrop-blur-xs flex items-center justify-center p-6 cursor-pointer"
+          >
+            <motion.div
+              initial={{ scale: 0.5, rotate: -6 }}
+              animate={{ scale: [0.95, 1.08, 1], rotate: [0, 3, 0] }}
+              exit={{ scale: 0.6, opacity: 0 }}
+              className="w-56 h-56 rounded-[36px] bg-white border-[4px] border-[#5B4558] toy-card-shadow flex flex-col items-center justify-center gap-3 p-5"
+            >
+              <div
+                className="w-28 h-28 rounded-full border-[3px] border-[#5B4558] flex items-center justify-center"
+                style={{ backgroundColor: zoomedItem.accentColor }}
+              >
+                {zoomedItem.source === 'coloring' ? (
+                  <PaintBucket className="w-12 h-12 text-[#5B4558]" />
+                ) : (
+                  <Puzzle className="w-12 h-12 text-[#5B4558]" />
+                )}
+              </div>
+              <Sparkles className="w-8 h-8 text-[#5B4558] fill-[#FFB52E] animate-soft-twinkle" />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* R1-9: 실루엣 탭 시 몽실 갸웃 + 열리는 놀이 카드 아이콘 안내 (글자·숫자·?·자물쇠 없음) */}
+      <AnimatePresence>
+        {hintUnlockTarget && (
+          <motion.div
+            key="unlock-hint-popup"
+            data-silhouette-hint-popup={hintUnlockTarget}
+            initial={{ y: 40, opacity: 0, scale: 0.8 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            className="pointer-events-none fixed bottom-28 left-1/2 -translate-x-1/2 z-50 bg-white border-[3px] border-[#5B4558] rounded-[30px] px-5 py-3 toy-card-shadow flex items-center gap-4"
+          >
+            <motion.div
+              animate={{ rotate: [0, -10, 8, 0] }}
+              transition={{ duration: 0.8 }}
+              className="w-16 h-16"
+            >
+              <MongsilArt />
+            </motion.div>
+            <div className="w-16 h-16 rounded-[20px] bg-[#FFB52E] border-[3px] border-[#5B4558] flex items-center justify-center text-[#5B4558]">
+              {hintUnlockTarget === 'coloring' ? (
+                <PaintBucket className="w-8 h-8 stroke-[2.5]" />
+              ) : (
+                <Puzzle className="w-8 h-8 stroke-[2.5]" />
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Home, RotateCw } from 'lucide-react';
 import { AnimalPuzzleArt, PuzzlePieceId } from './AnimalPuzzleArt';
 import { ConfettiStars } from './ConfettiStars';
+import { StardustJar } from './StardustJar';
 import { ENTITLEMENTS_CONFIG } from '../config/entitlements';
 import { addVillageExhibitionItem } from '../engine/villageStorage';
 import { DungsilArt } from '../ep02/art/Ep02Characters';
@@ -399,29 +400,8 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
           </div>
         </div>
 
-        {/* 우측 상단 누적 별가루 보상 카운터 */}
-        <motion.div
-          key={`dust-${stardust}`}
-          initial={{ scale: 1 }}
-          animate={{ scale: [1, 1.18, 1] }}
-          transition={{ duration: 0.35 }}
-          data-stardust-counter={stardust}
-          aria-label={`별가루 ${stardust}`}
-          className="h-14 px-4 rounded-full bg-white/92 border-[3px] border-[#F7DFAC] toy-btn-shadow flex items-center gap-2"
-        >
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-            <path
-              d="M16 2.5L19.9 10.6L28.8 11.8L22.3 18L23.9 26.8L16 22.5L8.1 26.8L9.7 18L3.2 11.8L12.1 10.6L16 2.5Z"
-              fill="#FFE282"
-              stroke="#D9A726"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="font-display text-lg font-bold text-[#6B506E] tabular-nums">
-            {stardust}
-          </span>
-        </motion.div>
+        {/* R1-7: 별가루 숫자 대신 작은 유리병이 차오르는 그림 (Zero-Text) */}
+        <StardustJar stardust={stardust} />
       </div>
 
       {/* 퍼즐 완성 시 우측 상단 별가루 카운터로 날아가는 별가루 보상 연출 */}
