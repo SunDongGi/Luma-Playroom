@@ -1,10 +1,11 @@
 // 에피소드 2 개발용 디버그 진입 화면 (EP2-1 검증용, 부모 관문 내부에서 진입)
 
 import React, { useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Lock, Sparkles, Unlock, Volume2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, Play, Sparkles, Unlock, Volume2 } from 'lucide-react';
 import { FingerGuideHint } from '../components/FingerGuideHint';
 import { loadEp02Data } from './loader';
 import { getEp02DevUnlocked, isEpisodeUnlocked, setEp02DevUnlocked } from './entitlement';
+import { Ep02Player } from './Ep02Player';
 import {
   evaluateMagneticSnap,
   getSpringReturnStyle,
@@ -23,6 +24,7 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
 }) => {
   const loadResult = useMemo(() => loadEp02Data(), []);
   const [devUnlocked, setDevUnlocked] = useState<boolean>(() => getEp02DevUnlocked());
+  const [playingEp02, setPlayingEp02] = useState<boolean>(false);
 
   // EP2-2 공통 입력 계층 인터랙티브 검증 상태
   const common = loadResult.data?.common;
@@ -115,6 +117,15 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
     setEp02DevUnlocked(next);
   };
 
+  if (playingEp02) {
+    return (
+      <Ep02Player
+        globalSubscriptionUnlocked={globalSubscriptionUnlocked}
+        onExit={() => setPlayingEp02(false)}
+      />
+    );
+  }
+
   return (
     <div
       data-ep02-debug="true"
@@ -156,19 +167,31 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              data-ep02-dev-unlock-toggle="true"
-              onClick={handleToggleDevUnlock}
-              className={`min-h-14 px-4 rounded-full border-2 border-[#5B4558] font-semibold text-xs flex items-center gap-2 cursor-pointer ${
-                effectiveUnlocked ? 'bg-[#A3E0B5] text-[#5B4558]' : 'bg-[#FFE282] text-[#5B4558]'
-              }`}
-            >
-              {effectiveUnlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-              <span>
-                isUnlocked(&apos;ep02&apos;): {effectiveUnlocked ? 'TRUE (해제)' : 'FALSE (잠금)'}
-              </span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-ep02-launch-player="true"
+                onClick={() => setPlayingEp02(true)}
+                className="min-h-14 px-4 rounded-full border-2 border-[#5B4558] bg-[#FFB52E] text-[#5B4558] font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                <span>EP2 플레이어 실행</span>
+              </button>
+
+              <button
+                type="button"
+                data-ep02-dev-unlock-toggle="true"
+                onClick={handleToggleDevUnlock}
+                className={`min-h-14 px-4 rounded-full border-2 border-[#5B4558] font-semibold text-xs flex items-center gap-2 cursor-pointer ${
+                  effectiveUnlocked ? 'bg-[#A3E0B5] text-[#5B4558]' : 'bg-[#FFE282] text-[#5B4558]'
+                }`}
+              >
+                {effectiveUnlocked ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                <span>
+                  isUnlocked(&apos;ep02&apos;): {effectiveUnlocked ? 'TRUE (해제)' : 'FALSE (잠금)'}
+                </span>
+              </button>
+            </div>
           </div>
 
           {loadResult.data && (
@@ -266,7 +289,16 @@ export const Ep02DebugEntry: React.FC<Ep02DebugEntryProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {loadResult.data.scenes.map((scene) => {
                 const blocked = scene.requiresUnlock && !effectiveUnlocked;
-                return (
+                if (playingEp02) {
+    return (
+      <Ep02Player
+        globalSubscriptionUnlocked={globalSubscriptionUnlocked}
+        onExit={() => setPlayingEp02(false)}
+      />
+    );
+  }
+
+  return (
                   <div
                     key={scene.id}
                     data-ep02-scene-card={scene.id}
