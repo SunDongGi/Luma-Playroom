@@ -360,7 +360,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
     };
   };
 
-  /** 포인터 아래에 위치한 색칠 가능 SVG 영역 ID 조회 */
+  /** 포인터 아래에 위치한 색칠 가능 SVG 영역 ID 조회 (W4: 선/여백 터치 시 가장 가까운 큰 영역 자동 선택, 경고 없음) */
   const findRegionIdAtClientPoint = (
     clientX: number,
     clientY: number,
@@ -371,7 +371,31 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       if (direct) return direct;
     }
     const el = document.elementFromPoint(clientX, clientY);
-    return el?.closest('[data-region-id]')?.getAttribute('data-region-id') ?? null;
+    const hit = el?.closest('[data-region-id]')?.getAttribute('data-region-id');
+    if (hit) return hit;
+
+    // W4: 외곽선이나 미세한 여백을 눌러도 처음 닿은 지점에서 가장 가까운 큰 영역을 자동 선택
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const candidates = Array.from(svg.querySelectorAll<SVGElement>('[data-region-id]'));
+    let bestId: string | null = null;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const node of candidates) {
+      const id = node.getAttribute('data-region-id');
+      if (!id) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dist = Math.hypot(clientX - cx, clientY - cy);
+      const areaBonus = Math.min(45, Math.sqrt(rect.width * rect.height) * 0.22);
+      const score = dist - areaBonus;
+      if (dist <= 160 && score < bestScore) {
+        bestScore = score;
+        bestId = id;
+      }
+    }
+    return bestId;
   };
 
   const spawnTapSparkle = (clientX: number, clientY: number, color: string, spread = 24) => {
@@ -1169,19 +1193,20 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
               </motion.button>
             </div>
 
-            {/* 중앙: 아이가 칠한 면 색과 브러시 획이 그대로 붙어 살아 움직이는 구름 요정 (W3: 마을 이사 시 0.8초 포물선 비행) */}
+            {/* 중앙: 아이가 칠한 면 색과 브러시 획이 그대로 붙어 살아 움직이는 구름 요정 (W3 포물선 + W4 완성 통째 튕김·흔들림) */}
             <motion.div
               data-coloring-flying-village={isFlyingToVillage ? 'true' : 'false'}
+              data-whole-alive-bounce="true"
               initial={{ scale: 0.65, y: 24 }}
               animate={
                 isFlyingToVillage
                   ? { x: [0, 140, 280], y: [0, -150, 40], scale: [1, 0.65, 0.25], opacity: [1, 1, 0] }
-                  : { scale: 1, y: 0, x: 0, opacity: 1 }
+                  : { scale: [1, 1.05, 0.98, 1], y: [0, -16, 0, -8, 0], rotate: [0, -3.5, 3.5, -2, 0], x: 0, opacity: 1 }
               }
               transition={
                 isFlyingToVillage
                   ? { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
-                  : { type: 'spring', stiffness: 220, damping: 16 }
+                  : { duration: 1.8, repeat: Infinity, ease: 'easeInOut' }
               }
               className="relative z-10 w-full max-w-[540px] flex-1 max-h-[440px] flex items-center justify-center drop-shadow-xl"
             >
