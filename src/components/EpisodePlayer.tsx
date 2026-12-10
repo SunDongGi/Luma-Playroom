@@ -1,0 +1,1398 @@
+// 1화 '분홍 요정 몽실의 잃어버린 색' 6단계 전체 인터랙티브 에피소드 플레이어
+// 1. intro(도입) → 2. color_hunt(색 찾기) → 3. wake_coloring(색칠로 깨우기) →
+// 4. play_wish(함께 놀기) → 5. build_house(마을 집 짓기) → 6. bedtime_ending(잠자리 엔딩)
+
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Home,
+  Volume2,
+  Sparkles,
+  Castle,
+  Moon,
+  Star,
+  Cloud,
+  Flower2,
+  Waves,
+  ShoppingBag,
+  Puzzle,
+  Check,
+  Droplets,
+} from 'lucide-react';
+import { ColoredArtworkData } from '../assets/themes/cloud-rainbow';
+import {
+  EpisodeDefinition,
+  EpisodeRoundConfig,
+  EpisodeRoundId,
+  EpisodeStep,
+  HouseDoorStyle,
+  HouseRoofStyle,
+  NarrationLine,
+} from '../content/episodes';
+import { EpisodeHouseState } from '../engine/episodeEngine';
+import { narrationManager, triggerTouchFeedback } from '../engine/narrationManager';
+import { useIdleHint } from '../hooks/useIdleHint';
+import { ColoringArtworkSvg, ColoringTemplateId } from './ColoringTemplates';
+import { MagicColoringBook } from './MagicColoringBook';
+import { AnimalShadowPuzzle } from './AnimalShadowPuzzle';
+import { SoundBubblePop } from './SoundBubblePop';
+import { ConfettiStars } from './ConfettiStars';
+import { FingerGuideHint } from './FingerGuideHint';
+
+interface EpisodePlayerProps {
+  episode: EpisodeDefinition;
+  currentStep: EpisodeStep;
+  currentRoundConfig: EpisodeRoundConfig;
+  completedRounds: EpisodeRoundId[];
+  subtitlesEnabled: boolean;
+  isUnlocked: boolean;
+  stardust: number;
+  villageFairies: Record<number, ColoredArtworkData>;
+  savedArtwork?: ColoredArtworkData;
+  savedHouse?: EpisodeHouseState;
+  onAdvanceStep: () => void;
+  onSaveFairyColoring: (artwork: ColoredArtworkData) => void;
+  onSaveHouseDecoration: (house: EpisodeHouseState) => void;
+  onEarnStardust: (amount: number) => void;
+  onFinishToVillage: (artwork: ColoredArtworkData, starReward: number) => void;
+  onFinishToHome: (artwork: ColoredArtworkData, starReward: number) => void;
+  onRequestParents: () => void;
+  onGoHome: () => void;
+}
+
+const INK = '#5B4558';
+
+/** 지붕 3종 + 문 3종이 조합되는 구름 요정 집 SVG */
+const FairyHouseSvg: React.FC<{
+  roofStyle: HouseRoofStyle;
+  doorStyle: HouseDoorStyle;
+  roofColor: string;
+  wallColor: string;
+  doorColor: string;
+}> = ({ roofStyle, doorStyle, roofColor, wallColor, doorColor }) => (
+  <svg viewBox="0 0 240 220" className="w-full h-full drop-shadow-lg">
+    {/* 몽글한 집 벽체 */}
+    <rect
+      x="50"
+      y="96"
+      width="140"
+      height="98"
+      rx="24"
+      fill={wallColor}
+      stroke={INK}
+      strokeWidth="6"
+    />
+
+    {/* 지붕 3종 */}
+    {roofStyle === 'dome' && (
+      <path
+        d="M34 106 C34 48 80 28 120 28 C160 28 206 48 206 106 Z"
+        fill={roofColor}
+        stroke={INK}
+        strokeWidth="6"
+        strokeLinejoin="round"
+      />
+    )}
+    {roofStyle === 'pointed' && (
+      <path
+        d="M30 106 L120 20 L210 106 Z"
+        fill={roofColor}
+        stroke={INK}
+        strokeWidth="6"
+        strokeLinejoin="round"
+      />
+    )}
+    {roofStyle === 'scallop' && (
+      <path
+        d="M34 102 C38 56 76 34 120 34 C164 34 202 56 206 102 C192 114 174 114 162 102 C150 114 132 114 120 102 C108 114 90 114 78 102 C66 114 48 114 34 102 Z"
+        fill={roofColor}
+        stroke={INK}
+        strokeWidth="6"
+        strokeLinejoin="round"
+      />
+    )}
+
+    {/* 문 3종 */}
+    {doorStyle === 'arch' && (
+      <path
+        d="M96 194 V142 A24 24 0 0 1 144 142 V194 Z"
+        fill={doorColor}
+        stroke={INK}
+        strokeWidth="5.5"
+      />
+    )}
+    {doorStyle === 'round' && (
+      <circle cx="120" cy="154" r="28" fill={doorColor} stroke={INK} strokeWidth="5.5" />
+    )}
+    {doorStyle === 'star' && (
+      <>
+        <path
+          d="M96 194 V144 A24 24 0 0 1 144 144 V194 Z"
+          fill={doorColor}
+          stroke={INK}
+          strokeWidth="5.5"
+        />
+        <path
+          d="M120 138 L124 148 L135 149 L127 156 L129 167 L120 161 L111 167 L113 156 L105 149 L116 148 Z"
+          fill="#FFE282"
+          stroke={INK}
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+      </>
+    )}
+  </svg>
+);
+
+export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
+  episode,
+  currentStep,
+  currentRoundConfig,
+  completedRounds,
+  subtitlesEnabled,
+  isUnlocked,
+  stardust,
+  villageFairies,
+  savedArtwork,
+  savedHouse,
+  onAdvanceStep,
+  onSaveFairyColoring,
+  onSaveHouseDecoration,
+  onEarnStardust,
+  onFinishToVillage,
+  onFinishToHome,
+  onRequestParents,
+  onGoHome,
+}) => {
+  // 공용 작품 상태 (3단계 색칠 완료 후 4·5·6단계에서 그대로 유지!)
+  const [artwork, setArtwork] = useState<ColoredArtworkData>(
+    () =>
+      savedArtwork ?? {
+        version: 2,
+        artworkId: `${episode.coloringTemplateId}-${Date.now()}`,
+        templateId: episode.coloringTemplateId,
+        fills: {},
+        strokesByRegion: {},
+        updatedAt: Date.now(),
+      }
+  );
+
+  // 1단계 도입 상태
+  const [introPetted, setIntroPetted] = useState(false);
+
+  // 2단계 색 찾기 상태: 발견된 구역(revealed) → 가방에 모은 조각(collected)
+  const [revealedAreas, setRevealedAreas] = useState<string[]>([]);
+  const [collectedShards, setCollectedShards] = useState<string[]>([]);
+  const [flyingShardId, setFlyingShardId] = useState<string | null>(null);
+  const [draggingShard, setDraggingShard] = useState<{ id: string; x: number; y: number } | null>(
+    null
+  );
+  const bagRef = useRef<HTMLDivElement | null>(null);
+
+  // 3단계 색칠 파츠 힌트용 인덱스
+  const [wakeHintPartIdx, setWakeHintPartIdx] = useState<number>(0);
+
+  // 4단계 함께 놀기 (꽃 3개 물주기 + 미니게임 선택)
+  const [wateredFlowers, setWateredFlowers] = useState<number[]>([]);
+  const [fairyPos, setFairyPos] = useState<{ x: number; y: number }>({ x: 50, y: 34 });
+  const [wateringTargetIdx, setWateringTargetIdx] = useState<number | null>(null);
+  const [draggingWishFairy, setDraggingWishFairy] = useState(false);
+  const [activeMiniGame, setActiveMiniGame] = useState<'puzzle' | 'bubbles' | null>(null);
+  const wishStageRef = useRef<HTMLDivElement | null>(null);
+  const flowerRefs = useRef<Array<HTMLButtonElement | null>>([null, null, null]);
+
+  // 5단계 마을 집 짓기 상태
+  const [housePlaced, setHousePlaced] = useState<boolean>(Boolean(savedHouse));
+  const [roofStyle, setRoofStyle] = useState<HouseRoofStyle>(savedHouse?.roofStyle ?? 'dome');
+  const [doorStyle, setDoorStyle] = useState<HouseDoorStyle>(savedHouse?.doorStyle ?? 'arch');
+  const [flowerbedRestored, setFlowerbedRestored] = useState<boolean>(false);
+
+  // 6단계 잠자리 엔딩 상태
+  const [isNightSky, setIsNightSky] = useState<boolean>(false);
+  const [blanketCovered, setBlanketCovered] = useState<boolean>(false);
+  const [showNextTeaser, setShowNextTeaser] = useState<boolean>(false);
+  const [showEndingCard, setShowEndingCard] = useState<boolean>(false);
+  const [draggingBlanket, setDraggingBlanket] = useState<{ x: number; y: number } | null>(null);
+  const bedFairyRef = useRef<HTMLDivElement | null>(null);
+
+  // 하단 자막 & 폭죽
+  const [activeLine, setActiveLine] = useState<NarrationLine | null>(null);
+  const [confettiBurst, setConfettiBurst] = useState<number>(0);
+
+  // 현재 단계에 맞는 힌트 대사 (대기 시간은 라운드 데이터 hintVisualSec에서 읽어 분리)
+  const currentHintLine: NarrationLine =
+    currentStep === 'wake_coloring'
+      ? episode.wakeColoringParts[Math.min(wakeHintPartIdx, 2)].hintLine
+      : episode.scripts[currentStep].hint;
+
+  const { showHint, resetIdle } = useIdleHint({
+    active: !activeMiniGame && !showEndingCard,
+    timeoutMs: currentRoundConfig.hintVisualSec * 1000,
+    hintLine: currentHintLine,
+    resetKey: `${episode.id}-${currentStep}-${wakeHintPartIdx}-${housePlaced}-${blanketCovered}`,
+  });
+
+  // 내레이션 매니저 구독
+  useEffect(() => {
+    const unsubscribe = narrationManager.subscribe((state) => {
+      setActiveLine(state.currentLine);
+    });
+    return () => {
+      unsubscribe();
+      narrationManager.stop();
+    };
+  }, []);
+
+  // 각 단계 진입 시 상태 초기화 및 대사 자동 재생
+  useEffect(() => {
+    const timers: number[] = [];
+
+    if (currentStep === 'intro') {
+      setIntroPetted(false);
+      narrationManager.speak(episode.scripts.intro.enter);
+      if (episode.scripts.intro.enterFollowUp) {
+        timers.push(
+          window.setTimeout(() => {
+            narrationManager.speak(episode.scripts.intro.enterFollowUp!);
+          }, 2200)
+        );
+      }
+    } else if (currentStep === 'color_hunt') {
+      setRevealedAreas([]);
+      setCollectedShards([]);
+      narrationManager.speak(episode.scripts.color_hunt.enter);
+    } else if (currentStep === 'wake_coloring') {
+      setWakeHintPartIdx(0);
+      narrationManager.speak(episode.wakeColoringParts[0].promptLine);
+    } else if (currentStep === 'play_wish') {
+      setWateredFlowers([]);
+      setActiveMiniGame(null);
+      setFairyPos({ x: 50, y: 34 });
+      narrationManager.speak(episode.scripts.play_wish.enter);
+    } else if (currentStep === 'build_house') {
+      setHousePlaced(false);
+      setFlowerbedRestored(false);
+      narrationManager.speak(episode.scripts.build_house.enter);
+    } else if (currentStep === 'bedtime_ending') {
+      setIsNightSky(false);
+      setBlanketCovered(false);
+      setShowNextTeaser(false);
+      setShowEndingCard(false);
+      narrationManager.speak(episode.scripts.bedtime_ending.enter);
+      timers.push(
+        window.setTimeout(() => {
+          setIsNightSky(true);
+        }, 700)
+      );
+    }
+
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [currentStep, episode]);
+
+  // ---------------------------------------------------------------------------
+  // 1단계 도입: 흑백 몽실 쓰다듬기
+  // ---------------------------------------------------------------------------
+  const handlePetMongsil = () => {
+    if (introPetted) return;
+    resetIdle();
+    setIntroPetted(true);
+    triggerTouchFeedback('harp', 2);
+    setConfettiBurst((k) => k + 1);
+    narrationManager.speak(episode.scripts.intro.complete);
+
+    window.setTimeout(() => {
+      onAdvanceStep();
+    }, 1500);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 2단계 색 찾기: 구름 언덕·꽃밭·호수 터치 → 분홍 조각 등장 → 가방에 드래그/탭
+  // ---------------------------------------------------------------------------
+  const handleRevealArea = (areaId: string) => {
+    resetIdle();
+    triggerTouchFeedback('sparkle', revealedAreas.length + 2);
+    if (!revealedAreas.includes(areaId)) {
+      setRevealedAreas((prev) => [...prev, areaId]);
+    }
+  };
+
+  const collectShardIntoBag = (shardId: string) => {
+    if (collectedShards.includes(shardId)) return;
+    resetIdle();
+    setFlyingShardId(shardId);
+    triggerTouchFeedback('harp', collectedShards.length + 1);
+
+    window.setTimeout(() => {
+      setFlyingShardId(null);
+      setCollectedShards((prev) => {
+        if (prev.includes(shardId)) return prev;
+        const next = [...prev, shardId];
+        if (next.length >= episode.colorHunt.spots.length) {
+          setConfettiBurst((k) => k + 1);
+          triggerTouchFeedback('celebrate');
+          narrationManager.speak(episode.scripts.color_hunt.complete);
+          window.setTimeout(() => {
+            onAdvanceStep();
+          }, 1200);
+        }
+        return next;
+      });
+    }, 380);
+  };
+
+  const handleShardPointerDown = (shardId: string, e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    resetIdle();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 무시
+    }
+    setDraggingShard({ id: shardId, x: e.clientX, y: e.clientY });
+  };
+
+  const handleShardPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingShard) return;
+    setDraggingShard((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
+  };
+
+  const handleShardPointerUp = (shardId: string, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingShard) return;
+    const bagRect = bagRef.current?.getBoundingClientRect();
+    const isNearBag =
+      bagRect &&
+      Math.hypot(
+        e.clientX - (bagRect.left + bagRect.width / 2),
+        e.clientY - (bagRect.top + bagRect.height / 2)
+      ) < 170;
+
+    setDraggingShard(null);
+    // 4세 조작 배려: 가방 근처에 놓거나 톡 탭해도 포물선을 그리며 가방으로 들어감
+    if (isNearBag || true) {
+      collectShardIntoBag(shardId);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // 4단계 함께 놀기: 흑백 꽃 3개에 물주기 (드래그 또는 꽃 탭)
+  // ---------------------------------------------------------------------------
+  const waterFlower = (flowerIdx: number) => {
+    if (wateredFlowers.includes(flowerIdx)) return;
+    resetIdle();
+    const targets = [
+      { x: 24, y: 66 },
+      { x: 50, y: 70 },
+      { x: 76, y: 66 },
+    ];
+    setFairyPos({ x: targets[flowerIdx].x, y: targets[flowerIdx].y - 22 });
+    setWateringTargetIdx(flowerIdx);
+    triggerTouchFeedback('harp', flowerIdx + 1);
+
+    const next = [...wateredFlowers, flowerIdx];
+    setWateredFlowers(next);
+    setConfettiBurst((k) => k + 1);
+
+    window.setTimeout(() => {
+      setWateringTargetIdx(null);
+    }, 650);
+
+    if (next.length >= 3) {
+      triggerTouchFeedback('celebrate');
+      narrationManager.speak(episode.scripts.play_wish.complete);
+    }
+  };
+
+  const handleWishFairyPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    resetIdle();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 무시
+    }
+    triggerTouchFeedback('tap', 4);
+    setDraggingWishFairy(true);
+  };
+
+  const handleWishFairyPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingWishFairy || !wishStageRef.current) return;
+    const rect = wishStageRef.current.getBoundingClientRect();
+    const xPct = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+    const yPct = Math.max(14, Math.min(82, ((e.clientY - rect.top) / rect.height) * 100));
+    setFairyPos({ x: xPct, y: yPct });
+
+    // 드래그 중 흑백 꽃 위를 지나가면 바로 물을 주어 피어나게 함
+    flowerRefs.current.forEach((el, idx) => {
+      if (!el || wateredFlowers.includes(idx)) return;
+      const fRect = el.getBoundingClientRect();
+      const dist = Math.hypot(
+        e.clientX - (fRect.left + fRect.width / 2),
+        e.clientY - (fRect.top + fRect.height / 2)
+      );
+      if (dist < 110) {
+        waterFlower(idx);
+      }
+    });
+  };
+
+  const handleWishFairyPointerUp = () => {
+    setDraggingWishFairy(false);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 5단계 마을에 집 짓기: 빈터에 집 놓기 → 지붕·문 선택 → 꽃밭 분홍 복원
+  // ---------------------------------------------------------------------------
+  const selectedRoofOption =
+    episode.houseBuild.roofOptions.find((r) => r.id === roofStyle) ??
+    episode.houseBuild.roofOptions[0];
+  const selectedDoorOption =
+    episode.houseBuild.doorOptions.find((d) => d.id === doorStyle) ??
+    episode.houseBuild.doorOptions[0];
+
+  const handlePlaceHouseBase = () => {
+    if (housePlaced) return;
+    resetIdle();
+    triggerTouchFeedback('harp', 2);
+    setHousePlaced(true);
+  };
+
+  const handleConfirmHouse = () => {
+    resetIdle();
+    triggerTouchFeedback('celebrate');
+    const built: EpisodeHouseState = {
+      roofStyle,
+      doorStyle,
+      roofColor: selectedRoofOption.color,
+      wallColor: episode.houseBuild.wallColor,
+      doorColor: selectedDoorOption.color,
+      builtAt: Date.now(),
+    };
+    onSaveHouseDecoration(built);
+    setFlowerbedRestored(true);
+    setConfettiBurst((k) => k + 1);
+    narrationManager.speak(episode.scripts.build_house.complete);
+
+    window.setTimeout(() => {
+      onAdvanceStep();
+    }, 1600);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 6단계 잠자리 엔딩: 이불 덮어 주기 → 잠듦 → 별 보상 + 2화 노란 요정 예고
+  // ---------------------------------------------------------------------------
+  const handleCoverBlanket = () => {
+    if (blanketCovered) return;
+    resetIdle();
+    setBlanketCovered(true);
+    setIsNightSky(true);
+    triggerTouchFeedback('harp', 1);
+    narrationManager.speak(episode.scripts.bedtime_ending.complete);
+
+    window.setTimeout(() => {
+      setShowNextTeaser(true);
+      setConfettiBurst((k) => k + 1);
+      if (episode.scripts.bedtime_ending.extraLine) {
+        narrationManager.speak(episode.scripts.bedtime_ending.extraLine);
+      }
+    }, 1100);
+
+    window.setTimeout(() => {
+      setShowEndingCard(true);
+    }, 2300);
+  };
+
+  const handleBlanketPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    resetIdle();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 무시
+    }
+    setDraggingBlanket({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleBlanketPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!draggingBlanket) return;
+    setDraggingBlanket({ x: e.clientX, y: e.clientY });
+  };
+
+  const handleBlanketPointerUp = () => {
+    if (!draggingBlanket) return;
+    setDraggingBlanket(null);
+    handleCoverBlanket();
+  };
+
+  // ---------------------------------------------------------------------------
+  // 3단계는 기존 MagicColoringBook을 에피소드 모드로 그대로 렌더링 (+ 하단 자막/다시 듣기 유지)
+  // ---------------------------------------------------------------------------
+  if (currentStep === 'wake_coloring') {
+    return (
+      <div
+        data-episode-player={episode.id}
+        data-episode-step="wake_coloring"
+        className="relative w-full h-full overflow-hidden"
+      >
+        <MagicColoringBook
+          initialTemplateId={episode.coloringTemplateId as ColoringTemplateId}
+          isUnlocked={isUnlocked}
+          onGoHome={() => {
+            narrationManager.stop();
+            onGoHome();
+          }}
+          onSendToVillage={() => {}}
+          onRequestParents={onRequestParents}
+          episodeMode={{
+            partSteps: episode.wakeColoringParts,
+            pinkBoostHexes: episode.themeBoostColors,
+            onPartStepChange: (nextIdx, updatedArt) => {
+              resetIdle();
+              setArtwork(updatedArt);
+              onSaveFairyColoring(updatedArt);
+              setWakeHintPartIdx(nextIdx);
+              if (nextIdx < 3) {
+                narrationManager.speak(episode.wakeColoringParts[nextIdx].promptLine);
+              } else {
+                narrationManager.speak(episode.scripts.wake_coloring.complete);
+              }
+            },
+            onEpisodeComplete: (finalArt) => {
+              setArtwork(finalArt);
+              onSaveFairyColoring(finalArt);
+              onAdvanceStep();
+            },
+          }}
+        />
+
+        {/* 하단 부모용 자막 + 다시 듣기 오버레이 */}
+        <div className="pointer-events-none fixed bottom-3 inset-x-0 z-30 flex items-center justify-between px-5">
+          <div className="w-16 h-16" />
+          <div className="flex-1 flex justify-center">
+            {subtitlesEnabled && activeLine && (
+              <div
+                data-parent-subtitle="true"
+                className="max-w-xl px-4 py-1.5 rounded-full bg-white/85 border border-[#E7D8EC] text-xs sm:text-sm text-[#6B506E] shadow-xs"
+              >
+                {activeLine.text}
+              </div>
+            )}
+          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.92 }}
+            onClick={() => {
+              resetIdle();
+              narrationManager.replay();
+            }}
+            aria-label="대사 다시 듣기"
+            className="pointer-events-auto w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+          >
+            <Volume2 className="w-8 h-8 stroke-[2.5]" />
+          </motion.button>
+        </div>
+      </div>
+    );
+  }
+
+  // 4단계에서 선택한 기존 미니게임(퍼즐 또는 비눗방울) 오버레이
+  if (currentStep === 'play_wish' && activeMiniGame) {
+    return (
+      <div className="relative w-full h-full overflow-hidden">
+        {activeMiniGame === 'puzzle' ? (
+          <AnimalShadowPuzzle
+            onGoHome={() => {
+              setActiveMiniGame(null);
+              onAdvanceStep();
+            }}
+            stardust={stardust}
+            onEarnStardust={onEarnStardust}
+          />
+        ) : (
+          <SoundBubblePop
+            onGoHome={() => {
+              setActiveMiniGame(null);
+              onAdvanceStep();
+            }}
+            villageFairies={{ ...villageFairies, [episode.fairyColorIndex]: artwork }}
+            onEarnStardust={onEarnStardust}
+          />
+        )}
+      </div>
+    );
+  }
+
+  const stageBgClass =
+    currentStep === 'bedtime_ending'
+      ? isNightSky
+        ? currentRoundConfig.backgroundTheme
+        : 'bg-gradient-to-b from-[#FBC8B8] via-[#F9C6D8] to-[#D6BCE8]'
+      : currentRoundConfig.backgroundTheme;
+
+  return (
+    <div
+      data-episode-player={episode.id}
+      data-episode-round={currentRoundConfig.roundId}
+      data-episode-step={currentStep}
+      style={{ touchAction: 'none' }}
+      className={`relative w-full h-full ${stageBgClass} flex flex-col justify-between overflow-hidden touch-none transition-colors duration-1000`}
+    >
+      <ConfettiStars burstKey={confettiBurst} originX={50} originY={46} count={46} />
+
+      {/* 상단 바: 홈 버튼 + 3라운드 시각 진행 별 (글자 없음, >= 64x64px) */}
+      <header className="relative z-20 flex items-center justify-between px-5 pt-4 pb-2 shrink-0">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          onClick={() => {
+            triggerTouchFeedback('tap', 2);
+            narrationManager.stop();
+            onGoHome();
+          }}
+          aria-label="Home"
+          className="w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+        >
+          <Home className="w-8 h-8 stroke-[2.5]" />
+        </motion.button>
+
+        {/* 3라운드 진행 표시 별 3개 (라운드 완료마다 자동 저장) */}
+        <div
+          data-episode-rounds-progress={completedRounds.join(',')}
+          className="flex items-center gap-3.5 bg-white/88 px-6 py-2.5 rounded-full border-2 border-[#EADAEF] shadow-xs"
+          aria-label={`라운드 ${currentRoundConfig.roundId} / 3`}
+        >
+          {([1, 2, 3] as const).map((roundId) => {
+            const done = completedRounds.includes(roundId);
+            const current = currentRoundConfig.roundId === roundId;
+            return (
+              <motion.div
+                key={roundId}
+                data-round-badge={roundId}
+                animate={current ? { scale: [1, 1.22, 1] } : { scale: 1 }}
+                transition={current ? { duration: 1.6, repeat: Infinity } : undefined}
+              >
+                <Star
+                  className="w-8 h-8"
+                  fill={done || current ? '#FFE282' : '#EFE7F2'}
+                  stroke={current ? '#E688B0' : done ? '#D9A726' : '#D2C2D9'}
+                  strokeWidth={2.2}
+                />
+              </motion.div>
+            );
+          })}
+        </div>
+
+        <div className="w-16 h-16" aria-hidden="true" />
+      </header>
+
+      {/* 중앙 6단계 무대 */}
+      <main className="relative z-10 flex-1 flex items-center justify-center px-6 min-h-0">
+        <AnimatePresence mode="wait">
+          {/* =============================================================== */}
+          {/* 1단계 도입 (intro): 흑백 마을 위 구름에서 울고 있는 흑백 몽실    */}
+          {/* =============================================================== */}
+          {currentStep === 'intro' && (
+            <motion.div
+              key="step-intro"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="relative w-full h-full max-w-4xl flex items-center justify-center"
+            >
+              {/* 흑백 필터가 걸린 마을 배경 */}
+              <div
+                className={`pointer-events-none absolute inset-0 rounded-[40px] overflow-hidden transition-all duration-700 ${
+                  introPetted ? 'grayscale-[45%]' : 'grayscale'
+                }`}
+              >
+                <svg viewBox="0 0 900 460" preserveAspectRatio="xMidYMax slice" className="w-full h-full opacity-55">
+                  <path d="M120 400 A330 280 0 0 1 780 400" fill="none" stroke="#C8C4CE" strokeWidth="20" />
+                  <path d="M150 400 A300 250 0 0 1 750 400" fill="none" stroke="#DCD8E2" strokeWidth="20" />
+                  <rect x="380" y="190" width="140" height="170" rx="10" fill="#ECEAEF" stroke="#7A7582" strokeWidth="4" />
+                  <path d="M366 196 L450 116 L534 196 Z" fill="#D5D1DC" stroke="#7A7582" strokeWidth="4" />
+                  <path d="M0 370 Q240 310 460 365 T900 350 L900 460 L0 460 Z" fill="#E0DDE6" />
+                </svg>
+              </div>
+
+              {/* 웅크려 울고 있는 흑백 요정 '몽실' (터치 시 고개 들고 미소) */}
+              <motion.button
+                type="button"
+                data-episode-action="intro-pet"
+                aria-label="울고 있는 몽실 쓰다듬기"
+                onClick={handlePetMongsil}
+                whileTap={{ scale: 0.94 }}
+                animate={
+                  introPetted
+                    ? { y: [0, -18, 0], scale: [1, 1.08, 1] }
+                    : { y: [0, 4, 0], scale: [0.97, 0.94, 0.97] }
+                }
+                transition={
+                  introPetted
+                    ? { duration: 0.7 }
+                    : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+                }
+                className="relative z-10 w-[330px] h-[310px] rounded-[46px] bg-white/85 border-[4px] border-white toy-card-shadow p-4 flex flex-col items-center justify-center cursor-pointer"
+              >
+                <div
+                  className={`w-full h-full transition-all duration-700 ${
+                    introPetted ? 'grayscale-0' : 'grayscale'
+                  }`}
+                >
+                  <ColoringArtworkSvg
+                    templateId={episode.coloringTemplateId}
+                    fills={introPetted ? { crestOuter: '#FF9BB8' } : {}}
+                    crying={!introPetted}
+                    animated={introPetted}
+                  />
+                </div>
+                <FingerGuideHint visible={showHint && !introPetted} className="absolute bottom-6 right-10" />
+              </motion.button>
+            </motion.div>
+          )}
+
+          {/* =============================================================== */}
+          {/* 2단계 색 찾기 (color_hunt): 구름 언덕·꽃밭·호수 3곳 + 요정 가방  */}
+          {/* =============================================================== */}
+          {currentStep === 'color_hunt' && (
+            <motion.div
+              key="step-color-hunt"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/55 border-[3px] border-[#E7D8EC] overflow-hidden"
+            >
+              {/* 흑백 배경 풍경 */}
+              <svg
+                viewBox="0 0 900 460"
+                preserveAspectRatio="xMidYMax slice"
+                className="pointer-events-none absolute inset-0 w-full h-full grayscale opacity-60"
+              >
+                <path d="M0 320 Q220 250 450 315 T900 295 L900 460 L0 460 Z" fill="#E3E0E8" />
+                <ellipse cx="700" cy="360" rx="145" ry="56" fill="#D2D6E2" />
+              </svg>
+
+              {/* 3곳 상호작용 포인트: 구름 언덕 / 꽃밭 / 호수 */}
+              {episode.colorHunt.spots.map((spot, idx) => {
+                const isRevealed = revealedAreas.includes(spot.id);
+                const isCollected = collectedShards.includes(spot.id);
+                const isFlying = flyingShardId === spot.id;
+
+                return (
+                  <div
+                    key={spot.id}
+                    style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
+                  >
+                    {/* 구역 오브젝트 버튼 */}
+                    <motion.button
+                      type="button"
+                      data-hunt-area={spot.id}
+                      aria-label={`색 찾기 구역 ${spot.id}`}
+                      onClick={() => handleRevealArea(spot.id)}
+                      animate={
+                        isRevealed
+                          ? spot.shape === 'cloud'
+                            ? { scale: [1, 1.24, 1.12] }
+                            : spot.shape === 'flower'
+                            ? { rotate: [0, 12, -8, 0], scale: [1, 1.18, 1.1] }
+                            : { scale: [1, 1.15, 1] }
+                          : { scale: [1, 1.06, 1] }
+                      }
+                      transition={
+                        isRevealed
+                          ? { duration: 0.6 }
+                          : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }
+                      }
+                      className={`relative w-28 h-28 rounded-[32px] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-pointer transition-colors ${
+                        isRevealed ? 'bg-[#FFF0F6]' : 'bg-[#EFECEF]'
+                      }`}
+                    >
+                      {spot.shape === 'cloud' && (
+                        <Cloud
+                          className={`w-14 h-14 stroke-[2.2] ${
+                            isRevealed ? 'text-[#FF9BB8] fill-[#FFE3EE]' : 'text-[#8E8796] fill-white'
+                          }`}
+                        />
+                      )}
+                      {spot.shape === 'flower' && (
+                        <Flower2
+                          className={`w-14 h-14 stroke-[2.2] ${
+                            isRevealed ? 'text-[#FF85AB] fill-[#FFD4E5]' : 'text-[#8E8796]'
+                          }`}
+                        />
+                      )}
+                      {spot.shape === 'lake' && (
+                        <Waves
+                          className={`w-14 h-14 stroke-[2.2] ${
+                            isRevealed ? 'text-[#96D6F5]' : 'text-[#8E8796]'
+                          }`}
+                        />
+                      )}
+
+                      {!isRevealed && (
+                        <Sparkles className="w-6 h-6 absolute -top-2 -right-2 text-[#FFE282] fill-[#FFE282] animate-soft-twinkle" />
+                      )}
+
+                      {!isRevealed && idx === 0 && revealedAreas.length === 0 && (
+                        <FingerGuideHint visible={showHint} className="absolute -bottom-6 -right-4" />
+                      )}
+                    </motion.button>
+
+                    {/* 구역 터치 후 나타나는 분홍 색 조각 (드래그 또는 탭 → 포물선으로 가방 입장) */}
+                    <AnimatePresence>
+                      {isRevealed && !isCollected && (
+                        <motion.button
+                          key={`shard-${spot.id}`}
+                          type="button"
+                          data-color-shard={spot.id}
+                          aria-label={`분홍 색 조각 ${spot.id} 담기`}
+                          initial={{ scale: 0.2, y: 12, opacity: 0 }}
+                          animate={
+                            isFlying
+                              ? { y: 150, scale: 0.4, opacity: 0 }
+                              : { scale: [1, 1.12, 1], y: -14, opacity: 1 }
+                          }
+                          exit={{ scale: 0, opacity: 0 }}
+                          transition={
+                            isFlying
+                              ? { duration: 0.36, ease: 'easeIn' }
+                              : { duration: 1.4, repeat: Infinity }
+                          }
+                          onPointerDown={(e) => handleShardPointerDown(spot.id, e)}
+                          onPointerMove={handleShardPointerMove}
+                          onPointerUp={(e) => handleShardPointerUp(spot.id, e)}
+                          className="mt-2 w-16 h-16 rounded-full bg-[#FF9BB8] border-[4px] border-white shadow-lg flex items-center justify-center text-white cursor-grab active:cursor-grabbing touch-none"
+                        >
+                          <Sparkles className="w-8 h-8 fill-[#FFE282] text-white" />
+                        </motion.button>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+
+              {/* 하단 요정 가방 (분홍 조각 3개 수집) */}
+              <div
+                ref={bagRef}
+                data-fairy-bag="true"
+                className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-white/95 border-[3px] border-[#F8CEE0] rounded-full px-6 py-3 toy-card-shadow flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-full bg-[#FFF0F6] flex items-center justify-center text-[#E688B0]">
+                  <ShoppingBag className="w-7 h-7 stroke-[2.4]" />
+                </div>
+                <div className="flex items-center gap-2.5">
+                  {[0, 1, 2].map((idx) => {
+                    const filled = idx < collectedShards.length;
+                    return (
+                      <motion.div
+                        key={idx}
+                        data-bag-slot={idx}
+                        animate={filled ? { scale: [1, 1.3, 1] } : { scale: 1 }}
+                        className="w-10 h-10 rounded-full border-[3px] border-white shadow-inner"
+                        style={{ backgroundColor: filled ? '#FF9BB8' : '#EFE7F2' }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 드래그 중인 분홍 색 조각 */}
+              {draggingShard && (
+                <div
+                  style={{ left: draggingShard.x, top: draggingShard.y }}
+                  className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 w-16 h-16 rounded-full bg-[#FF9BB8] border-[4px] border-white shadow-xl flex items-center justify-center text-white"
+                >
+                  <Sparkles className="w-8 h-8 fill-[#FFE282]" />
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* =============================================================== */}
+          {/* 4단계 함께 놀기 (play_wish): 꽃 물주기 + 미니게임/집짓기 선택     */}
+          {/* =============================================================== */}
+          {currentStep === 'play_wish' && (
+            <motion.div
+              key="step-play-wish"
+              ref={wishStageRef}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/50 border-[3px] border-[#E7D8EC] overflow-hidden"
+            >
+              {/* 살아난 몽실 (드래그 가능, 아이가 칠한 면 색·브러시 획 유지) */}
+              <motion.div
+                data-draggable-fairy="true"
+                onPointerDown={handleWishFairyPointerDown}
+                onPointerMove={handleWishFairyPointerMove}
+                onPointerUp={handleWishFairyPointerUp}
+                onPointerCancel={handleWishFairyPointerUp}
+                animate={{ left: `${fairyPos.x}%`, top: `${fairyPos.y}%` }}
+                transition={draggingWishFairy ? { duration: 0.05 } : { type: 'spring', stiffness: 220, damping: 18 }}
+                style={{ touchAction: 'none' }}
+                className="absolute z-20 -translate-x-1/2 -translate-y-1/2 w-[175px] h-[160px] cursor-grab active:cursor-grabbing"
+              >
+                <ColoringArtworkSvg
+                  templateId={artwork.templateId}
+                  fills={artwork.fills}
+                  strokesByRegion={artwork.strokesByRegion}
+                  animated={true}
+                />
+                {wateringTargetIdx !== null && (
+                  <motion.div
+                    initial={{ y: 0, opacity: 1 }}
+                    animate={{ y: 42, opacity: 0 }}
+                    transition={{ duration: 0.55 }}
+                    className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[#96D6F5]"
+                  >
+                    <Droplets className="w-9 h-9 fill-[#96D6F5]" />
+                  </motion.div>
+                )}
+              </motion.div>
+
+              {/* 흑백 꽃 3개 → 물 주면 분홍빛으로 개화 */}
+              {[
+                { idx: 0, left: '24%', top: '68%' },
+                { idx: 1, left: '50%', top: '72%' },
+                { idx: 2, left: '76%', top: '68%' },
+              ].map((fl) => {
+                const bloomed = wateredFlowers.includes(fl.idx);
+                return (
+                  <motion.button
+                    key={fl.idx}
+                    ref={(el) => {
+                      flowerRefs.current[fl.idx] = el;
+                    }}
+                    type="button"
+                    data-wish-flower={fl.idx}
+                    data-flower-bloomed={bloomed ? 'true' : 'false'}
+                    aria-label={`꽃 물주기 ${fl.idx + 1}`}
+                    onClick={() => waterFlower(fl.idx)}
+                    animate={bloomed ? { scale: [1, 1.24, 1.1] } : { scale: [1, 1.05, 1] }}
+                    transition={bloomed ? { duration: 0.5 } : { duration: 2, repeat: Infinity }}
+                    style={{ left: fl.left, top: fl.top }}
+                    className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-pointer transition-colors duration-500 ${
+                      bloomed ? 'bg-[#FFE3EF]' : 'bg-[#ECEAEF] grayscale'
+                    }`}
+                  >
+                    <Flower2
+                      className={`w-14 h-14 stroke-[2.2] ${
+                        bloomed ? 'text-[#FF78A8] fill-[#FFB3CD]' : 'text-[#8D8696]'
+                      }`}
+                    />
+                    {!bloomed && fl.idx === 0 && wateredFlowers.length === 0 && (
+                      <FingerGuideHint visible={showHint} className="absolute -top-6 -right-4" />
+                    )}
+                  </motion.button>
+                );
+              })}
+
+              {/* 3개 꽃 개화 완료 시 선택 버튼: 퍼즐 / 비눗방울 / 바로 5단계 집 짓기 */}
+              <AnimatePresence>
+                {wateredFlowers.length >= 3 && (
+                  <motion.div
+                    initial={{ y: 40, opacity: 0, scale: 0.9 }}
+                    animate={{ y: 0, opacity: 1, scale: 1 }}
+                    className="absolute inset-x-0 bottom-5 z-30 flex items-center justify-center gap-5"
+                  >
+                    <motion.button
+                      type="button"
+                      data-wish-choice="puzzle"
+                      aria-label="그림자 퍼즐 한 판 더 놀기"
+                      whileHover={{ scale: 1.07 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => {
+                        triggerTouchFeedback('tap', 3);
+                        setActiveMiniGame('puzzle');
+                      }}
+                      className="w-20 h-20 rounded-full bg-[#C4A5F5] border-[4px] border-white text-white toy-card-shadow flex items-center justify-center cursor-pointer"
+                    >
+                      <Puzzle className="w-10 h-10 stroke-[2.4]" />
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      data-wish-choice="bubbles"
+                      aria-label="비눗방울 한 판 더 놀기"
+                      whileHover={{ scale: 1.07 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => {
+                        triggerTouchFeedback('tap', 5);
+                        setActiveMiniGame('bubbles');
+                      }}
+                      className="w-20 h-20 rounded-full bg-[#86CAF0] border-[4px] border-white text-white toy-card-shadow flex items-center justify-center cursor-pointer"
+                    >
+                      <Sparkles className="w-10 h-10 stroke-[2.4]" />
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      data-wish-choice="next-house"
+                      aria-label="마을에 집 지으러 가기"
+                      whileHover={{ scale: 1.08 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={() => {
+                        triggerTouchFeedback('harp', 3);
+                        onAdvanceStep();
+                      }}
+                      style={{
+                        background: 'linear-gradient(135deg, #FF9BB8 0%, #FFE282 100%)',
+                      }}
+                      className="w-24 h-24 rounded-full border-[5px] border-white text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer"
+                    >
+                      <Castle className="w-11 h-11 stroke-[2.4]" />
+                    </motion.button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          )}
+
+          {/* =============================================================== */}
+          {/* 5단계 마을 집 짓기 (build_house): 집 놓기 → 지붕·문 → 꽃밭 색복원 */}
+          {/* =============================================================== */}
+          {currentStep === 'build_house' && (
+            <motion.div
+              key="step-build-house"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="relative w-full h-full max-w-4xl rounded-[40px] bg-white/55 border-[3px] border-[#E7D8EC] overflow-hidden flex flex-col items-center justify-between py-5 px-6"
+            >
+              {/* 마을 꽃밭 구역: 집 완성 시 분홍색이 서서히 물들며 색이 돌아옴 */}
+              <div
+                data-flowerbed-restored={flowerbedRestored ? 'true' : 'false'}
+                className={`pointer-events-none absolute inset-x-0 bottom-0 h-40 transition-all duration-1000 ${
+                  flowerbedRestored
+                    ? 'bg-gradient-to-t from-[#FFD6E6]/90 via-[#E5F7E8]/75 to-transparent grayscale-0'
+                    : 'bg-gradient-to-t from-[#DFDCE4]/80 to-transparent grayscale'
+                }`}
+              />
+
+              {/* 빈터 집 실루엣 / 완성 중인 집 */}
+              <div className="relative z-10 flex-1 flex items-center justify-center w-full">
+                {!housePlaced ? (
+                  <motion.button
+                    type="button"
+                    data-house-slot="true"
+                    aria-label="빈터에 집 놓기"
+                    onClick={handlePlaceHouseBase}
+                    animate={{ scale: [1, 1.04, 1] }}
+                    transition={{ duration: 2, repeat: Infinity }}
+                    className="relative w-[240px] h-[220px] rounded-[36px] bg-white/70 border-[4px] border-dashed border-[#FF9BB8] flex items-center justify-center cursor-pointer"
+                  >
+                    <Castle className="w-24 h-24 text-[#E8C5D8] stroke-[1.8]" />
+                    <FingerGuideHint visible={showHint} className="absolute -bottom-4 -right-4" />
+                  </motion.button>
+                ) : (
+                  <motion.div
+                    initial={{ scale: 0.65, y: 20 }}
+                    animate={{ scale: 1, y: 0 }}
+                    transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                    className="w-[240px] h-[220px]"
+                  >
+                    <FairyHouseSvg
+                      roofStyle={roofStyle}
+                      doorStyle={doorStyle}
+                      roofColor={selectedRoofOption.color}
+                      wallColor={episode.houseBuild.wallColor}
+                      doorColor={selectedDoorOption.color}
+                    />
+                  </motion.div>
+                )}
+              </div>
+
+              {/* 하단 조작 패널: 집 놓기 버튼 OR 지붕 3종 + 문 3종 + 완료 버튼 */}
+              <div className="relative z-20 flex items-center justify-center gap-4 bg-white/92 border-[3px] border-[#E7D8EC] rounded-[32px] px-5 py-3 toy-card-shadow">
+                {!housePlaced ? (
+                  <motion.button
+                    type="button"
+                    data-house-piece="base"
+                    aria-label="구름 집 놓기"
+                    whileHover={{ scale: 1.06 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={handlePlaceHouseBase}
+                    className="w-20 h-20 rounded-[24px] bg-[#FF9BB8] border-[4px] border-white text-white toy-btn-shadow flex items-center justify-center cursor-pointer"
+                  >
+                    <Castle className="w-10 h-10 stroke-[2.4]" />
+                  </motion.button>
+                ) : (
+                  <>
+                    {/* 지붕 3종 */}
+                    <div className="flex items-center gap-2">
+                      {episode.houseBuild.roofOptions.map((opt) => (
+                        <motion.button
+                          key={opt.id}
+                          type="button"
+                          data-roof-choice={opt.id}
+                          aria-label={`지붕 모양 ${opt.id}`}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => {
+                            resetIdle();
+                            triggerTouchFeedback('tap', 4);
+                            setRoofStyle(opt.id);
+                          }}
+                          style={{ backgroundColor: opt.color }}
+                          className={`w-16 h-16 rounded-[20px] border-[3px] flex items-center justify-center cursor-pointer ${
+                            roofStyle === opt.id ? 'border-[#5B4558] scale-105 shadow-md' : 'border-white'
+                          }`}
+                        >
+                          <svg viewBox="0 0 40 40" className="w-9 h-9">
+                            {opt.id === 'dome' && (
+                              <path d="M6 28 C6 12 14 8 20 8 C26 8 34 12 34 28 Z" fill="#FFFFFF" />
+                            )}
+                            {opt.id === 'pointed' && (
+                              <path d="M5 29 L20 7 L35 29 Z" fill="#FFFFFF" />
+                            )}
+                            {opt.id === 'scallop' && (
+                              <path d="M6 26 C8 12 14 10 20 10 C26 10 32 12 34 26 Q27 32 20 26 Q13 32 6 26 Z" fill="#FFFFFF" />
+                            )}
+                          </svg>
+                        </motion.button>
+                      ))}
+                    </div>
+
+                    <div className="w-[2px] h-12 bg-[#E8D8EE] rounded-full" />
+
+                    {/* 문 3종 */}
+                    <div className="flex items-center gap-2">
+                      {episode.houseBuild.doorOptions.map((opt) => (
+                        <motion.button
+                          key={opt.id}
+                          type="button"
+                          data-door-choice={opt.id}
+                          aria-label={`문 모양 ${opt.id}`}
+                          whileTap={{ scale: 0.9 }}
+                          onClick={() => {
+                            resetIdle();
+                            triggerTouchFeedback('tap', 6);
+                            setDoorStyle(opt.id);
+                          }}
+                          style={{ backgroundColor: opt.color }}
+                          className={`w-16 h-16 rounded-[20px] border-[3px] flex items-center justify-center cursor-pointer ${
+                            doorStyle === opt.id ? 'border-[#5B4558] scale-105 shadow-md' : 'border-white'
+                          }`}
+                        >
+                          <svg viewBox="0 0 40 40" className="w-8 h-8">
+                            {opt.id === 'arch' && (
+                              <path d="M12 32 V18 A8 8 0 0 1 28 18 V32 Z" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
+                            )}
+                            {opt.id === 'round' && (
+                              <circle cx="20" cy="20" r="10" fill="#FFFFFF" stroke={INK} strokeWidth="2.5" />
+                            )}
+                            {opt.id === 'star' && (
+                              <path
+                                d="M20 8 L23 16 L32 17 L25 23 L27 32 L20 27 L13 32 L15 23 L8 17 L17 16 Z"
+                                fill="#FFFFFF"
+                                stroke={INK}
+                                strokeWidth="2.5"
+                              />
+                            )}
+                          </svg>
+                        </motion.button>
+                      ))}
+                    </div>
+
+                    {/* 집 완성 확인 버튼 */}
+                    <motion.button
+                      type="button"
+                      data-episode-action="confirm-house"
+                      aria-label="집 완성하기"
+                      whileHover={{ scale: 1.06 }}
+                      whileTap={{ scale: 0.92 }}
+                      onClick={handleConfirmHouse}
+                      className="w-16 h-16 rounded-full bg-[#A3E0B5] border-[3px] border-white text-[#355A40] toy-btn-shadow flex items-center justify-center cursor-pointer ml-1"
+                    >
+                      <Check className="w-9 h-9 stroke-[3]" />
+                    </motion.button>
+                  </>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {/* =============================================================== */}
+          {/* 6단계 잠자리 엔딩 (bedtime_ending): 노을→밤하늘, 이불 덮기, 2화 예고 */}
+          {/* =============================================================== */}
+          {currentStep === 'bedtime_ending' && (
+            <motion.div
+              key="step-bedtime"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="relative w-full h-full max-w-4xl flex flex-col items-center justify-between py-2"
+            >
+              {/* 밤하늘 반짝이 달 + 2화 노란 요정 은은한 실루엣 예고 */}
+              <div className="w-full flex items-start justify-between px-6">
+                <motion.div
+                  animate={{ y: [0, -6, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="w-16 h-16 rounded-full bg-[#FFE282] border-[4px] border-white shadow-lg flex items-center justify-center"
+                >
+                  <Moon className="w-9 h-9 fill-white stroke-[#5B4558] stroke-[2.2]" />
+                </motion.div>
+
+                <AnimatePresence>
+                  {showNextTeaser && (
+                    <motion.div
+                      data-next-fairy-teaser="ep02"
+                      initial={{ opacity: 0, scale: 0.7 }}
+                      animate={{ opacity: 0.85, scale: 1 }}
+                      transition={{ duration: 0.9 }}
+                      className="w-24 h-24 rounded-full bg-white/20 border-2 border-dashed border-[#FFE282] p-2 flex items-center justify-center"
+                    >
+                      <svg viewBox="0 0 240 230" className="w-full h-full">
+                        <g fill="#FFE282" fillOpacity="0.45" stroke="#FFE282" strokeWidth="5">
+                          <path d="M72 88 C44 76 24 90 28 112 C22 128 36 146 58 140 Z" />
+                          <path d="M168 88 C196 76 216 90 212 112 C218 128 204 146 182 140 Z" />
+                          <circle cx="120" cy="100" r="46" />
+                          <path d="M78 148 C68 156 68 184 84 196 C100 208 140 208 156 196 C172 184 172 156 162 148 Z" />
+                        </g>
+                      </svg>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 포근한 구름 침대 위 몽실 (+ 덮어 준 파스텔 이불) */}
+              <div ref={bedFairyRef} className="relative w-[300px] h-[250px] flex items-center justify-center">
+                <div className="w-full h-full">
+                  <ColoringArtworkSvg
+                    templateId={artwork.templateId}
+                    fills={artwork.fills}
+                    strokesByRegion={artwork.strokesByRegion}
+                    animated={!blanketCovered}
+                    sleeping={blanketCovered}
+                  />
+                </div>
+
+                {/* 덮인 파스텔 이불 */}
+                <AnimatePresence>
+                  {blanketCovered && (
+                    <motion.div
+                      data-blanket-covered="true"
+                      initial={{ y: 80, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      transition={{ type: 'spring', stiffness: 180, damping: 18 }}
+                      className="pointer-events-none absolute bottom-1 inset-x-4 h-[108px] rounded-t-[44px] rounded-b-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white shadow-lg flex items-center justify-center"
+                    >
+                      <Star className="w-9 h-9 fill-[#FFE282] stroke-white stroke-[2]" />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* 하단: 이불 덮어 주기 버튼 OR '오늘의 이야기 끝' 마무리 카드 */}
+              {!blanketCovered ? (
+                <motion.button
+                  type="button"
+                  data-blanket-piece="true"
+                  aria-label="몽실에게 이불 덮어 주기"
+                  onPointerDown={handleBlanketPointerDown}
+                  onPointerMove={handleBlanketPointerMove}
+                  onPointerUp={handleBlanketPointerUp}
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.92 }}
+                  className="relative w-40 h-20 rounded-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-grab active:cursor-grabbing"
+                >
+                  <Sparkles className="w-9 h-9 text-[#5B4558]" />
+                  <FingerGuideHint visible={showHint} className="absolute -top-6 -right-4" />
+                </motion.button>
+              ) : showEndingCard ? (
+                <motion.div
+                  data-episode-ending-card="true"
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="flex items-center gap-5 bg-white/90 border-[4px] border-white rounded-[36px] px-7 py-3.5 toy-card-shadow"
+                >
+                  {/* 별 보상 뱃지 */}
+                  <div className="flex items-center gap-2 pr-2">
+                    <Star className="w-9 h-9 fill-[#FFE282] stroke-[#D9A726] stroke-[2]" />
+                    <span className="font-display text-2xl font-bold text-[#5B4558] tabular-nums">
+                      +{episode.starReward}
+                    </span>
+                  </div>
+
+                  {/* 마을 자유 놀이로 이동 */}
+                  <motion.button
+                    type="button"
+                    data-episode-action="finish-to-village"
+                    aria-label="오늘의 이야기 끝내고 마을로 가기"
+                    whileHover={{ scale: 1.07 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => {
+                      triggerTouchFeedback('celebrate');
+                      onFinishToVillage(artwork, episode.starReward);
+                    }}
+                    style={{
+                      background: 'linear-gradient(135deg, #FF9BB8 0%, #FFE282 50%, #96D6F5 100%)',
+                    }}
+                    className="w-20 h-20 rounded-full border-[4px] border-white text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                  >
+                    <Castle className="w-10 h-10 stroke-[2.4]" />
+                  </motion.button>
+
+                  {/* 홈으로 이동 */}
+                  <motion.button
+                    type="button"
+                    data-episode-action="finish-to-home"
+                    aria-label="오늘의 이야기 끝내고 홈으로 가기"
+                    whileHover={{ scale: 1.07 }}
+                    whileTap={{ scale: 0.92 }}
+                    onClick={() => {
+                      triggerTouchFeedback('tap', 4);
+                      onFinishToHome(artwork, episode.starReward);
+                    }}
+                    className="w-20 h-20 rounded-full bg-white border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                  >
+                    <Home className="w-9 h-9 stroke-[2.5]" />
+                  </motion.button>
+                </motion.div>
+              ) : (
+                <div className="h-20" />
+              )}
+
+              {/* 드래그 중인 이불 */}
+              {draggingBlanket && (
+                <div
+                  style={{ left: draggingBlanket.x, top: draggingBlanket.y }}
+                  className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 w-36 h-16 rounded-[24px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white shadow-xl"
+                />
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* 하단 공용 내레이션 바: 부모용 작은 자막(설정 ON/OFF) + 다시 듣기 아이콘 버튼 (>= 64x64px) */}
+      <footer className="relative z-20 flex items-center justify-between gap-4 px-5 pb-4 pt-2 shrink-0">
+        <div className="w-16 h-16 shrink-0" aria-hidden="true" />
+
+        <div className="flex-1 flex justify-center min-h-[44px] items-center">
+          {subtitlesEnabled && activeLine && (
+            <div
+              data-parent-subtitle="true"
+              className="max-w-xl px-4 py-2 rounded-full bg-white/82 border border-[#E7D8EC] text-xs sm:text-sm text-[#6B506E] text-center shadow-xs backdrop-blur-xs"
+            >
+              {activeLine.text}
+            </div>
+          )}
+        </div>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.92 }}
+          onClick={() => {
+            resetIdle();
+            narrationManager.replay();
+          }}
+          aria-label="대사 다시 듣기"
+          className="shrink-0 w-16 h-16 rounded-full bg-white/95 border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
+        >
+          <Volume2 className="w-8 h-8 stroke-[2.5]" />
+        </motion.button>
+      </footer>
+    </div>
+  );
+};

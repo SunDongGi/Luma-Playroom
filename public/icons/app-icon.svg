@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EAF4FF"/>
+      <stop offset="50%" stop-color="#F8EFFC"/>
+      <stop offset="100%" stop-color="#FFF5F0"/>
+    </linearGradient>
+  </defs>
+  <!-- 파스텔 하늘 배경 -->
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+
+  <!-- 부드러운 파스텔 무지개 아치 -->
+  <path d="M92 340 A164 164 0 0 1 420 340" fill="none" stroke="#FF9BB8" stroke-width="26" stroke-linecap="round"/>
+  <path d="M118 340 A138 138 0 0 1 394 340" fill="none" stroke="#FFB399" stroke-width="26" stroke-linecap="round"/>
+  <path d="M144 340 A112 112 0 0 1 368 340" fill="none" stroke="#FFE282" stroke-width="26" stroke-linecap="round"/>
+  <path d="M170 340 A86 86 0 0 1 342 340" fill="none" stroke="#A3E0B5" stroke-width="26" stroke-linecap="round"/>
+  <path d="M196 340 A60 60 0 0 1 316 340" fill="none" stroke="#96D6F5" stroke-width="26" stroke-linecap="round"/>
+
+  <!-- 몽실한 웃는 구름 캐릭터 -->
+  <path
+    d="M118 386 C86 386 66 362 72 334 C78 308 104 292 132 298 C148 258 202 248 238 274 C272 248 330 258 348 296 C380 292 414 312 418 342 C422 370 398 386 368 386 Z"
+    fill="#FFFDFD"
+    stroke="#5B4558"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+  <!-- 순한 눈, 볼터치, 미소 -->
+  <ellipse cx="204" cy="326" rx="12" ry="14" fill="#5B4558"/>
+  <circle cx="208" cy="321" r="4.5" fill="#FFFFFF"/>
+  <ellipse cx="300" cy="326" rx="12" ry="14" fill="#5B4558"/>
+  <circle cx="304" cy="321" r="4.5" fill="#FFFFFF"/>
+  <ellipse cx="176" cy="346" rx="15" ry="9" fill="#FFA4BF" opacity="0.72"/>
+  <ellipse cx="328" cy="346" rx="15" ry="9" fill="#FFA4BF" opacity="0.72"/>
+  <path d="M236 344 C244 358 260 358 268 344" fill="none" stroke="#5B4558" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- 반짝이는 파스텔 별가루 -->
+  <path d="M114 108 L122 128 L142 132 L124 142 L114 162 L104 142 L86 132 L106 128 Z" fill="#FFE282"/>
+  <path d="M398 98 L404 114 L420 118 L406 126 L398 142 L390 126 L376 118 L392 114 Z" fill="#D5B5F7"/>
+</svg>
