@@ -20,6 +20,7 @@ import { soundEngine } from '../../utils/soundEngine';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
 import { HUB_GUIDE_ORDER, HUB_LINES, HubPlaceId } from '../../content/village/hub';
+import { readBakeryProgress } from '../../content/village/bakery';
 
 const INK = '#5B4558';
 const VISITED_KEY = 'luma_playroom_hub_visited_v1';
@@ -65,8 +66,8 @@ const TheaterArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
     {/* 천막 지붕 */}
     <path d="M20 80 Q100 10 180 80 Z" fill="#F9A8C9" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
     <path d="M60 80 Q100 30 100 80 M140 80 Q100 30 100 80" fill="none" stroke="#FFF0F6" strokeWidth="6" opacity="0.8" />
-    <path d="M100 18 L104 6 L108 18 Z" fill="#FFB52E" stroke={INK} strokeWidth="3" />
-    <circle cx="106" cy="4" r="6" fill="#FFE282" stroke={INK} strokeWidth="3" />
+    {/* 지붕 꼭대기 별 (이전 원+삼각형이 열쇠구멍처럼 보여 교체) */}
+    <path d="M100 -4 L104 6 L115 7 L107 14 L110 25 L100 19 L90 25 L93 14 L85 7 L96 6 Z" fill="#FFE282" stroke={INK} strokeWidth="3" strokeLinejoin="round" />
     {/* 몸체 */}
     <rect x="28" y="78" width="144" height="110" rx="14" fill="#FFF7E6" stroke={INK} strokeWidth="5" />
     {/* 무대 창(미리보기: 커튼이 살랑, 별 조명) */}
@@ -169,6 +170,41 @@ const ToyShopArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
     />
   </svg>
 );
+
+const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
+  const lit = readBakeryProgress().completedCount > 0;
+  return (
+    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+      {/* 구름 지붕 */}
+      <path d="M24 78 Q18 50 46 46 Q54 22 82 30 Q100 12 122 28 Q152 22 158 48 Q186 52 176 78 Z" fill="#FFFFFF" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+      <rect x="34" y="76" width="132" height="112" rx="14" fill="#FFE3D3" stroke={INK} strokeWidth="5" />
+      {/* 빵 간판 */}
+      <motion.g animate={reduced ? undefined : { rotate: [-4, 4, -4] }} transition={{ duration: 2.4, repeat: Infinity }} style={{ transformOrigin: '100px 60px' }}>
+        <path d="M74 64 Q70 46 86 44 Q90 34 100 38 Q112 32 118 44 Q132 46 126 64 Z" fill="#F6C98B" stroke={INK} strokeWidth="4" />
+      </motion.g>
+      {/* 창(미리보기: 오븐 불빛이 깜빡, 다녀오면 더 밝게) */}
+      <rect x="46" y="100" width="62" height="48" rx="10" fill={lit ? '#FFE9A8' : '#FFF4E0'} stroke={INK} strokeWidth="4" />
+      <motion.circle
+        cx="77" cy="124" r="12" fill="#FFB52E"
+        animate={reduced ? undefined : { opacity: lit ? [0.7, 1, 0.7] : [0.25, 0.6, 0.25], scale: [0.9, 1.1, 0.9] }}
+        transition={{ duration: 1.6, repeat: Infinity }}
+        style={{ transformOrigin: '77px 124px' }}
+      />
+      <rect x="122" y="124" width="34" height="64" rx="10" fill="#FF9BB8" stroke={INK} strokeWidth="4" />
+      <motion.rect
+        x="122" y="124" width="34" height="64" rx="10" fill="#FFD6E6" stroke={INK} strokeWidth="4"
+        animate={{ scaleX: open ? 0.15 : 1 }}
+        style={{ transformOrigin: '122px 156px' }}
+        transition={{ duration: 0.3 }}
+      />
+      {/* 굴뚝 김 */}
+      {!reduced && (
+        <motion.circle cx="150" cy="30" r="8" fill="#FFFFFF" stroke={INK} strokeWidth="3"
+          animate={{ y: [0, -24], opacity: [0.9, 0] }} transition={{ duration: 2, repeat: Infinity }} />
+      )}
+    </svg>
+  );
+};
 
 const CastleArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
   <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
@@ -388,6 +424,7 @@ const BUILDINGS: Array<{ id: HubPlaceId; label: string; spot: Spot; Art: React.F
   { id: 'coloring', label: '화가의 집', spot: { left: 23, bottom: 27, width: 16 }, Art: PainterHouseArt, mongsilSpot: { left: 33, bottom: 20 } },
   { id: 'stickers', label: '무지개 성', spot: { left: 41, bottom: 33, width: 17 }, Art: CastleArt, mongsilSpot: { left: 52, bottom: 26 } },
   { id: 'puzzle', label: '장난감 가게', spot: { left: 60, bottom: 27, width: 16 }, Art: ToyShopArt, mongsilSpot: { left: 70, bottom: 20 } },
+  { id: 'bakery', label: '구름 빵집', spot: { left: 80, bottom: 36, width: 13 }, Art: BakeryArt, mongsilSpot: { left: 82, bottom: 28 } },
   { id: 'bubbles', label: '방울 분수', spot: { left: 76, bottom: 14, width: 16 }, Art: FountainArt, mongsilSpot: { left: 74, bottom: 8 } },
 ];
 
