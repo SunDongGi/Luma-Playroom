@@ -206,6 +206,33 @@ const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
   );
 };
 
+const BathArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
+  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    {/* 둥근 지붕 + 무지개 */}
+    <path d="M30 86 A70 66 0 0 1 170 86 Z" fill="#D7ECFF" stroke={INK} strokeWidth="5" />
+    <path d="M56 86 A44 40 0 0 1 144 86" fill="none" stroke="#FF9BB8" strokeWidth="7" />
+    <path d="M68 86 A32 28 0 0 1 132 86" fill="none" stroke="#FFE282" strokeWidth="7" />
+    <rect x="36" y="84" width="128" height="104" rx="14" fill="#F6FBFF" stroke={INK} strokeWidth="5" />
+    {/* 창(미리보기: 거품 뽀글) */}
+    <rect x="48" y="104" width="60" height="46" rx="10" fill="#EAF6FF" stroke={INK} strokeWidth="4" />
+    {[0, 1, 2].map((i) => (
+      <motion.circle
+        key={i}
+        cx={64 + i * 14} cy="138" r={5 + (i % 2) * 2} fill="#FFFFFF" stroke="#96D6F5" strokeWidth="2.5"
+        animate={reduced ? undefined : { y: [0, -26], opacity: [1, 0] }}
+        transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.5 }}
+      />
+    ))}
+    <rect x="122" y="124" width="32" height="64" rx="10" fill="#7FD8C3" stroke={INK} strokeWidth="4" />
+    <motion.rect
+      x="122" y="124" width="32" height="64" rx="10" fill="#D9F6EE" stroke={INK} strokeWidth="4"
+      animate={{ scaleX: open ? 0.15 : 1 }}
+      style={{ transformOrigin: '122px 156px' }}
+      transition={{ duration: 0.3 }}
+    />
+  </svg>
+);
+
 const CastleArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
   <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
     {[34, 166].map((x) => (
@@ -424,6 +451,7 @@ const BUILDINGS: Array<{ id: HubPlaceId; label: string; spot: Spot; Art: React.F
   { id: 'coloring', label: '화가의 집', spot: { left: 23, bottom: 27, width: 16 }, Art: PainterHouseArt, mongsilSpot: { left: 33, bottom: 20 } },
   { id: 'stickers', label: '무지개 성', spot: { left: 41, bottom: 33, width: 17 }, Art: CastleArt, mongsilSpot: { left: 52, bottom: 26 } },
   { id: 'puzzle', label: '장난감 가게', spot: { left: 60, bottom: 27, width: 16 }, Art: ToyShopArt, mongsilSpot: { left: 70, bottom: 20 } },
+  { id: 'bath', label: '무지개 목욕탕', spot: { left: 14, bottom: 41, width: 11 }, Art: BathArt, mongsilSpot: { left: 20, bottom: 34 } },
   { id: 'bakery', label: '구름 빵집', spot: { left: 80, bottom: 36, width: 13 }, Art: BakeryArt, mongsilSpot: { left: 82, bottom: 28 } },
   { id: 'bubbles', label: '방울 분수', spot: { left: 76, bottom: 14, width: 16 }, Art: FountainArt, mongsilSpot: { left: 74, bottom: 8 } },
 ];

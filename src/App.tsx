@@ -26,6 +26,7 @@ import {
 import { useEpisodeEngine } from './engine/episodeEngine';
 import { soundEngine } from './utils/soundEngine';
 import { BakeryPlace } from './components/village/BakeryPlace';
+import { BathPlace } from './components/village/BathPlace';
 
 const UNLOCK_STORAGE_KEY = 'luma_playroom_demo_unlocked';
 const VILLAGE_FAIRIES_KEY = 'luma_playroom_village_fairies_v2';
@@ -34,7 +35,7 @@ const STARDUST_STORAGE_KEY = 'luma_playroom_stardust_v2';
 
 export default function App() {
   // 47번: 앱 첫 화면은 마을 허브. 기존 카드 홈('home')은 부모 화면에서만 들어감
-  const [screen, setScreen] = useState<GameScreen | 'hub' | 'bakery' | 'ep02-debug' | 'quality-demo'>('hub');
+  const [screen, setScreen] = useState<GameScreen | 'hub' | 'bakery' | 'bath' | 'ep02-debug' | 'quality-demo'>('hub');
   const [activeColoringTemplateId, setActiveColoringTemplateId] =
     useState<ColoringTemplateId>('cloud-fairy-red');
 
@@ -277,9 +278,22 @@ export default function App() {
               isMuted={isMuted}
               onToggleMute={handleToggleMute}
               onOpenParents={() => setParentsModalOpen(true)}
-              onEnterPlace={(place) => (place === 'bakery' ? setScreen('bakery') : handleSelectGame(place))}
+              onEnterPlace={(place) => (place === 'bakery' || place === 'bath' ? setScreen(place) : handleSelectGame(place))}
               mongsilArtwork={episodeEngine.state.fairyColorings['ep01']}
             />
+          </motion.div>
+        )}
+
+        {screen === 'bath' && (
+          <motion.div
+            key="bath"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.24 }}
+            className="w-full h-full"
+          >
+            <BathPlace onGoHome={() => setScreen('hub')} />
           </motion.div>
         )}
 
