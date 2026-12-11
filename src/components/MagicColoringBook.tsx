@@ -35,6 +35,7 @@ import { ConfettiStars } from './ConfettiStars';
 import { FingerGuideHint } from './FingerGuideHint';
 import { addVillageExhibitionItem } from '../engine/villageStorage';
 import { soundEngine } from '../utils/soundEngine';
+import { usePalmRejection } from '../engine/usePalmRejection';
 
 export interface EpisodeColoringModeProps {
   /** 3단계 파츠 순서 (반드시 몸 → 구름 귀 → 장식) */
@@ -189,6 +190,12 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
   const rainbowHueRef = useRef<number>(330);
   const sparkleCounterRef = useRef<number>(0);
   const lastSparkleSoundRef = useRef<number>(0);
+  const palm = usePalmRejection({
+    onPalmDemote: () => {
+      activeStrokeRef.current = null;
+      isErasingRef.current = false;
+    },
+  });
   const lastFloatingSparkleRef = useRef<number>(0);
 
   const activeColor = CRAYONS[selectedColorIndex];
@@ -515,6 +522,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     e.preventDefault();
+    if (!palm.handlePointerDown(e)) return;
     soundEngine.unlock();
 
     const regionId = findRegionIdAtClientPoint(e.clientX, e.clientY, e.target);
@@ -633,6 +641,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
   };
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (isErasingRef.current) {
       e.preventDefault();
       const regionId = findRegionIdAtClientPoint(e.clientX, e.clientY);
@@ -712,9 +721,11 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
     });
   };
 
-  const handleSvgPointerUp = () => {
-    activeStrokeRef.current = null;
-    isErasingRef.current = false;
+  const handleSvgPointerUp = (e: React.PointerEvent<Element>) => {
+    if (palm.handlePointerEnd(e)) {
+      activeStrokeRef.current = null;
+      isErasingRef.current = false;
+    }
   };
 
   const handleClearCanvas = () => {
@@ -1018,6 +1029,7 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
                 ? { duration: 1.1, ease: [0.16, 1, 0.3, 1] }
                 : { duration: 0.45 }
             }
+            onLostPointerCapture={handleSvgPointerUp}
             className="absolute inset-3 sm:inset-5"
             style={{ touchAction: 'none' }}
           >

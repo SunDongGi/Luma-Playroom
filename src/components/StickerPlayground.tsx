@@ -34,6 +34,7 @@ import { ConfettiStars } from './ConfettiStars';
 import { StardustJar } from './StardustJar';
 import { MongsilArt } from '../ep02/art/Ep02Characters';
 import { soundEngine } from '../utils/soundEngine';
+import { usePalmRejection } from '../engine/usePalmRejection';
 
 export interface PlacedVillageSticker {
   id: number;
@@ -282,8 +283,13 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
     ]);
   };
 
+  const palm = usePalmRejection({
+    onPalmDemote: () => setDraggingId(null),
+  });
+
   const handleStickerPointerDown = (id: number, e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    if (!palm.handlePointerDown(e)) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -300,6 +306,7 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
   };
 
   const handleStickerPointerMove = (id: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (draggingId !== id || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const x = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
@@ -307,7 +314,8 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
     onChangePlacedStickers((prev) => prev.map((s) => (s.id === id ? { ...s, x, y } : s)));
   };
 
-  const handleStickerPointerUp = (id: number) => {
+  const handleStickerPointerUp = (id: number, e: React.PointerEvent<HTMLDivElement>) => {
+    if (!palm.handlePointerEnd(e)) return;
     if (draggingId === id) {
       soundEngine.playTap(5);
       setDraggingId(null);
@@ -594,8 +602,9 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
             transition={{ type: 'spring', stiffness: 320, damping: 20 }}
             onPointerDown={(e) => handleStickerPointerDown(s.id, e)}
             onPointerMove={(e) => handleStickerPointerMove(s.id, e)}
-            onPointerUp={() => handleStickerPointerUp(s.id)}
-            onPointerCancel={() => handleStickerPointerUp(s.id)}
+            onPointerUp={(e) => handleStickerPointerUp(s.id, e)}
+            onPointerCancel={(e) => handleStickerPointerUp(s.id, e)}
+            onLostPointerCapture={(e) => handleStickerPointerUp(s.id, e)}
             style={{ left: `${s.x}%`, top: `${s.y}%`, touchAction: 'none' }}
             className="absolute z-20 -translate-x-1/2 -translate-y-1/2 w-[96px] h-[96px] sm:w-[112px] sm:h-[112px] touch-none cursor-grab active:cursor-grabbing drop-shadow-lg"
           >

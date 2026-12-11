@@ -8,6 +8,7 @@ import { ENTITLEMENTS_CONFIG } from '../config/entitlements';
 import { addVillageExhibitionItem } from '../engine/villageStorage';
 import { DungsilArt } from '../ep02/art/Ep02Characters';
 import { soundEngine } from '../utils/soundEngine';
+import { usePalmRejection } from '../engine/usePalmRejection';
 
 interface AnimalShadowPuzzleProps {
   onGoHome: () => void;
@@ -87,6 +88,9 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   const particleIdRef = useRef<number>(0);
   const rewardedThisRoundRef = useRef<boolean>(false);
   const lastPlacedPieceRef = useRef<PuzzlePieceId>('baby-unicorn');
+  const palm = usePalmRejection({
+    onPalmDemote: () => setDrag(null),
+  });
 
   const placedCount = activePieces.filter((p) => placed[p]).length;
   const allPlaced = placedCount === activePieces.length;
@@ -171,6 +175,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
     e: React.PointerEvent<HTMLDivElement>
   ) => {
     if (placed[piece]) return;
+    if (!palm.handlePointerDown(e)) return;
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -198,6 +203,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   };
 
   const handlePiecePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (!drag || drag.pointerId !== e.pointerId) return;
     e.preventDefault();
     const nextX = e.clientX - drag.offsetX;
@@ -226,7 +232,8 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   };
 
   const handlePiecePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!drag || drag.pointerId !== e.pointerId) return;
+    const wasActive = palm.handlePointerEnd(e);
+    if (!wasActive || !drag || drag.pointerId !== e.pointerId) return;
     const hasCoords = !(e.type === 'pointercancel' && e.clientX === 0 && e.clientY === 0);
     const finalX = hasCoords ? e.clientX - drag.offsetX : drag.x;
     const finalY = hasCoords ? e.clientY - drag.offsetY : drag.y;
@@ -572,6 +579,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
                           onPointerMove={handlePiecePointerMove}
                           onPointerUp={handlePiecePointerUp}
                           onPointerCancel={handlePiecePointerUp}
+                          onLostPointerCapture={handlePiecePointerUp}
                           style={{ touchAction: 'none' }}
                           className={`w-full h-full p-1 touch-none cursor-grab active:cursor-grabbing transition-transform ${
                             isBeingDragged

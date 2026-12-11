@@ -6,6 +6,7 @@ import { Castle, Home } from 'lucide-react';
 import { MongsilArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { soundEngine } from '../../utils/soundEngine';
+import { usePalmRejection } from '../../engine/usePalmRejection';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
 import { BATH_LINES, readBathProgress, writeBathProgress } from '../../content/village/bath';
@@ -131,14 +132,27 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     return { x: ((clientX - r.left) / r.width) * 100, y: ((clientY - r.top) / r.height) * 100 };
   };
 
+  const palm = usePalmRejection({
+    onPalmDemote: () => {
+      rubRef.current.active = false;
+    },
+  });
+
   const onRubDown = (e: React.PointerEvent) => {
     if (phaseRef.current !== 'play') return;
+    if (!palm.handlePointerDown(e)) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // 합성 이벤트 예외 무시
+    }
     rubRef.current = { active: true, x: e.clientX, y: e.clientY };
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
     playLog.tap('dungsil_rub', 'bath');
   };
   const onRubMove = (e: React.PointerEvent) => {
+    if (!palm.handlePointerMove(e)) return;
     const r = rubRef.current;
     if (!r.active || phaseRef.current !== 'play') return;
     if (Math.hypot(e.clientX - r.x, e.clientY - r.y) < 28) return;
@@ -146,8 +160,10 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
   };
-  const onRubUp = () => {
-    rubRef.current.active = false;
+  const onRubUp = (e: React.PointerEvent) => {
+    if (palm.handlePointerEnd(e)) {
+      rubRef.current.active = false;
+    }
   };
 
   // ---------- 도착 → 시범 → 놀이 ----------
@@ -276,6 +292,9 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
         aria-label="둥실이 문지르기"
         onPointerDown={onRubDown}
         onPointerMove={onRubMove}
+        onPointerUp={onRubUp}
+        onPointerCancel={onRubUp}
+        onLostPointerCapture={onRubUp}
         animate={giggle > 0 ? { rotate: [0, -6, 6, -4, 0], y: [0, -14, 0] } : phase === 'clean' ? { y: [0, -20, 0] } : { y: [0, -6, 0] }}
         transition={giggle > 0 || phase === 'clean' ? { duration: 0.7, repeat: phase === 'clean' ? Infinity : 0 } : { duration: 2.6, repeat: Infinity }}
         key={`dungsil-${giggle}`}

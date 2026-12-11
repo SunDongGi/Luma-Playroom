@@ -32,6 +32,7 @@ import {
 } from '../content/episodes';
 import { EpisodeHouseState } from '../engine/episodeEngine';
 import { narrationManager, triggerTouchFeedback } from '../engine/narrationManager';
+import { usePalmRejection } from '../engine/usePalmRejection';
 import { useIdleHint } from '../hooks/useIdleHint';
 import { ColoringArtworkSvg, ColoringTemplateId } from './ColoringTemplates';
 import { MagicColoringBook } from './MagicColoringBook';
@@ -388,8 +389,18 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     }, 380);
   };
 
+  const palm = usePalmRejection({
+    onPalmDemote: () => {
+      setDraggingShard(null);
+      setDraggingWishFairy(false);
+      setDraggingHouse(null);
+      setDraggingBlanket(null);
+    },
+  });
+
   const handleShardPointerDown = (shardId: string, e: React.PointerEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    if (!palm.handlePointerDown(e)) return;
     resetIdle();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -400,11 +411,13 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleShardPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (!draggingShard) return;
     setDraggingShard((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
   };
 
   const handleShardPointerUp = (shardId: string, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerEnd(e)) return;
     if (!draggingShard) return;
     const bagRect = bagRef.current?.getBoundingClientRect();
     const isNearBag =
@@ -452,6 +465,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
   const handleWishFairyPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    if (!palm.handlePointerDown(e)) return;
     resetIdle();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -463,6 +477,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleWishFairyPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (!draggingWishFairy || !wishStageRef.current) return;
     const rect = wishStageRef.current.getBoundingClientRect();
     const xPct = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
@@ -483,8 +498,10 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     });
   };
 
-  const handleWishFairyPointerUp = () => {
-    setDraggingWishFairy(false);
+  const handleWishFairyPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (palm.handlePointerEnd(e)) {
+      setDraggingWishFairy(false);
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -507,6 +524,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
   const handleHousePiecePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (housePlaced) return;
+    if (!palm.handlePointerDown(e)) return;
     e.preventDefault();
     resetIdle();
     try {
@@ -518,6 +536,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleHousePiecePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (!draggingHouse || housePlaced) return;
     setDraggingHouse({ x: e.clientX, y: e.clientY });
     const rect = houseSlotRef.current?.getBoundingClientRect();
@@ -533,6 +552,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleHousePiecePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerEnd(e)) return;
     if (!draggingHouse || housePlaced) return;
     const rect = houseSlotRef.current?.getBoundingClientRect();
     const isNear =
@@ -612,6 +632,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
   const handleBlanketPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    if (!palm.handlePointerDown(e)) return;
     resetIdle();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -622,11 +643,13 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   };
 
   const handleBlanketPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerMove(e)) return;
     if (!draggingBlanket) return;
     setDraggingBlanket({ x: e.clientX, y: e.clientY });
   };
 
-  const handleBlanketPointerUp = () => {
+  const handleBlanketPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!palm.handlePointerEnd(e)) return;
     if (!draggingBlanket) return;
     setDraggingBlanket(null);
     handleCoverBlanket();
@@ -982,6 +1005,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                           onPointerDown={(e) => handleShardPointerDown(spot.id, e)}
                           onPointerMove={handleShardPointerMove}
                           onPointerUp={(e) => handleShardPointerUp(spot.id, e)}
+                          onPointerCancel={(e) => handleShardPointerUp(spot.id, e)}
+                          onLostPointerCapture={(e) => handleShardPointerUp(spot.id, e)}
                           className="mt-1 w-[72px] h-[72px] rounded-full bg-[#FF9BB8] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-grab active:cursor-grabbing touch-none"
                         >
                           <Sparkles className="w-8 h-8 fill-[#FFB52E] text-[#5B4558]" />
@@ -1063,6 +1088,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 onPointerMove={handleWishFairyPointerMove}
                 onPointerUp={handleWishFairyPointerUp}
                 onPointerCancel={handleWishFairyPointerUp}
+                onLostPointerCapture={handleWishFairyPointerUp}
                 animate={{ left: `${fairyPos.x}%`, top: `${fairyPos.y}%` }}
                 transition={draggingWishFairy ? { duration: 0.05 } : { type: 'spring', stiffness: 220, damping: 18 }}
                 style={{ touchAction: 'none' }}
@@ -1277,6 +1303,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                     onPointerDown={handleHousePiecePointerDown}
                     onPointerMove={handleHousePiecePointerMove}
                     onPointerUp={handleHousePiecePointerUp}
+                    onPointerCancel={handleHousePiecePointerUp}
+                    onLostPointerCapture={handleHousePiecePointerUp}
                     onClick={handlePlaceHouseBase}
                     style={{ touchAction: 'none' }}
                     className="w-20 h-20 rounded-[24px] bg-[#FFB52E] border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
@@ -1523,6 +1551,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   onPointerDown={handleBlanketPointerDown}
                   onPointerMove={handleBlanketPointerMove}
                   onPointerUp={handleBlanketPointerUp}
+                  onPointerCancel={handleBlanketPointerUp}
+                  onLostPointerCapture={handleBlanketPointerUp}
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.92 }}
                   className="relative z-10 w-40 h-20 rounded-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-grab active:cursor-grabbing"
