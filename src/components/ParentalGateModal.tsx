@@ -3,6 +3,54 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, Delete, Check, ShieldCheck, Sparkles, Lock } from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
 
+import { PLACE_LABELS, playLog } from '../engine/playLog';
+
+const fmtMin = (ms: number) => `${Math.max(0, Math.round(ms / 6000) / 10)}분`;
+
+/** 부모 전용: 가장 최근 세션 요약(총 시간·장소별 시간·이동 횟수·가장 긴 멈춤·마지막 장소) */
+const PlayLogSummaryRow: React.FC = () => {
+  const [, force] = useState(0);
+  const summary = playLog.summarizeLastSession();
+  return (
+    <div className="text-left" data-play-log-summary="true">
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-sm font-semibold text-[#4E3D4F]">최근 놀이 기록</div>
+        <button
+          type="button"
+          onClick={() => {
+            playLog.clear();
+            force((n) => n + 1);
+          }}
+          className="shrink-0 h-8 px-3 rounded-full border-2 border-[#E7D8EC] bg-white text-[#826D85] text-xs cursor-pointer"
+        >
+          기록 지우기
+        </button>
+      </div>
+      {summary ? (
+        <div className="mt-1 text-xs text-[#6B506E] leading-relaxed">
+          <div>
+            총 {fmtMin(summary.totalMs)} · 장소 이동 {summary.transitions}번 · 탭 {summary.tapCount}번 · 가장 긴 멈춤{' '}
+            {Math.round(summary.longestIdleMs / 1000)}초
+          </div>
+          <div>
+            {Object.entries(summary.perPlaceMs)
+              .filter(([, ms]) => ms > 0)
+              .sort((a, b) => b[1] - a[1])
+              .map(([p, ms]) => `${PLACE_LABELS[p] ?? p} ${fmtMin(ms)}`)
+              .join(' · ')}
+          </div>
+          <div>
+            마지막 장소: {PLACE_LABELS[summary.lastPlace] ?? summary.lastPlace}
+            {summary.lastTapObject ? ` (마지막 탭: ${summary.lastTapObject})` : ''}
+          </div>
+        </div>
+      ) : (
+        <div className="mt-1 text-xs text-[#826D85]">아직 기록이 없어요. 기록은 이 기기 안에만 저장돼요.</div>
+      )}
+    </div>
+  );
+};
+
 interface ParentalGateModalProps {
   isOpen: boolean;
   isUnlocked: boolean;
@@ -12,6 +60,8 @@ interface ParentalGateModalProps {
   onToggleSubtitles: () => void;
   onOpenEp02Debug?: () => void;
   onOpenQualityDemo?: () => void;
+  /** 47번: 마을 허브 이전의 카드 홈(부모 전용 진입) */
+  onOpenOldHome?: () => void;
   onClose: () => void;
   onUnlockAll: () => void;
   onResetLock: () => void;
@@ -36,6 +86,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   onToggleSubtitles,
   onOpenEp02Debug,
   onOpenQualityDemo,
+  onOpenOldHome,
   onClose,
   onUnlockAll,
   onResetLock,
@@ -433,6 +484,34 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                             onOpenQualityDemo();
                           }}
                           className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-[#FFB52E] text-[#5B4558] font-semibold text-xs cursor-pointer"
+                        >
+                          열기
+                        </button>
+                      </div>
+                    </>
+                  )}
+
+                  {/* 47번: 최근 놀이 기록(기기 안 로그, 부모 화면에서만 숫자 표시) */}
+                  <div className="h-[1px] bg-[#EADAEF]" />
+                  <PlayLogSummaryRow />
+
+                  {onOpenOldHome && (
+                    <>
+                      <div className="h-[1px] bg-[#EADAEF]" />
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="text-left">
+                          <div className="text-sm font-semibold text-[#4E3D4F]">이전 홈(카드 메뉴)</div>
+                          <div className="text-xs text-[#826D85]">마을 허브 이전의 카드 5장 화면</div>
+                        </div>
+                        <button
+                          type="button"
+                          data-open-old-home="true"
+                          onClick={() => {
+                            soundEngine.playTap(6);
+                            onClose();
+                            onOpenOldHome();
+                          }}
+                          className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-white text-[#5B4558] font-semibold text-xs cursor-pointer"
                         >
                           열기
                         </button>

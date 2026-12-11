@@ -10,6 +10,7 @@ import {
   Sparkles,
   Castle,
   Moon,
+  Sun,
   Star,
   Cloud,
   Flower2,
@@ -45,6 +46,7 @@ import bgEp01S2VillageColor from '../assets/backgrounds/bg_ep01_s2_village_color
 import bgEp01S4FlowerField from '../assets/backgrounds/bg_ep01_s4_flower_field.webp';
 import bgEp01S5SunsetHill from '../assets/backgrounds/bg_ep01_s5_sunset_hill.webp';
 import bgBedroomNight from '../assets/backgrounds/bg_bedroom_night.webp';
+import bgBedroomMorning from '../assets/backgrounds/bg_bedroom_morning.webp';
 
 interface EpisodePlayerProps {
   episode: EpisodeDefinition;
@@ -226,6 +228,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   const [isNightSky, setIsNightSky] = useState<boolean>(false);
   const [blanketCovered, setBlanketCovered] = useState<boolean>(false);
   const [showNextTeaser, setShowNextTeaser] = useState<boolean>(false);
+  // 45번: 낮잠 후 깨어남(아침) 단계 — 세션 엔딩이 아니라 '마을 구경 가자'로 이어짐
+  const [napWoke, setNapWoke] = useState<boolean>(false);
+  const finishedToVillageRef = useRef<boolean>(false);
   const [showEndingCard, setShowEndingCard] = useState<boolean>(false);
   const [draggingBlanket, setDraggingBlanket] = useState<{ x: number; y: number } | null>(null);
   const bedFairyRef = useRef<HTMLDivElement | null>(null);
@@ -307,6 +312,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
       setBlanketCovered(false);
       setShowNextTeaser(false);
       setShowEndingCard(false);
+      setNapWoke(false);
+      finishedToVillageRef.current = false;
       narrationManager.speak(episode.scripts.bedtime_ending.enter);
       timers.push(
         window.setTimeout(() => {
@@ -571,6 +578,15 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
   // ---------------------------------------------------------------------------
   // 6단계 잠자리 엔딩: 이불 덮어 주기 → 잠듦 → 별 보상 + 2화 노란 요정 예고
   // ---------------------------------------------------------------------------
+  const goToVillageOnce = () => {
+    if (finishedToVillageRef.current) return;
+    finishedToVillageRef.current = true;
+    triggerTouchFeedback('celebrate');
+    onFinishToVillage(artwork, episode.starReward);
+  };
+
+  // 45번: 이불 덮기 → 짧은 낮잠(밤) → 아침에 깨어남 → '마을 구경 가자!' → 마을 허브로 자동 이동
+  // (세션을 끝내는 잠자리 엔딩은 마을 잠자리 엔딩(52번)으로 분리. '잘 자/또 만나' 종료 신호 제거)
   const handleCoverBlanket = () => {
     if (blanketCovered) return;
     resetIdle();
@@ -580,16 +596,18 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     narrationManager.speak(episode.scripts.bedtime_ending.complete);
 
     window.setTimeout(() => {
+      setNapWoke(true);
+      setShowEndingCard(true);
       setShowNextTeaser(true);
       setConfettiBurst((k) => k + 1);
       if (episode.scripts.bedtime_ending.extraLine) {
         narrationManager.speak(episode.scripts.bedtime_ending.extraLine);
       }
-    }, 1100);
+    }, 2400);
 
     window.setTimeout(() => {
-      setShowEndingCard(true);
-    }, 2300);
+      goToVillageOnce();
+    }, 2400 + 3200);
   };
 
   const handleBlanketPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -1376,7 +1394,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
           {currentStep === 'bedtime_ending' && (
             <motion.div
               key="step-bedtime"
-              data-bedroom-lighting={isNightSky ? 'night' : 'warm-dusk'}
+              data-bedroom-lighting={napWoke ? 'morning' : isNightSky ? 'night' : 'warm-dusk'}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -1391,9 +1409,18 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 <img
                   src={bgBedroomNight}
                   alt=""
-                  className="w-full h-full object-cover object-center"
+                  className="absolute inset-0 w-full h-full object-cover object-center"
                 />
-                <LightingOverlay preset="night" />
+                {/* 45번: 낮잠 후 아침 침실로 부드럽게 전환(1.2초 크로스페이드) */}
+                <motion.img
+                  src={bgBedroomMorning}
+                  alt=""
+                  initial={false}
+                  animate={{ opacity: napWoke ? 1 : 0 }}
+                  transition={{ duration: 1.2, ease: 'easeInOut' }}
+                  className="absolute inset-0 w-full h-full object-cover object-center"
+                />
+                <LightingOverlay preset={napWoke ? 'morning' : 'night'} />
               </div>
 
               {/* 상단 따뜻한 밤하늘 달 + R1-2: 5단계에서 지은 집이 밤·엔딩에 함께 보임 */}
@@ -1403,7 +1430,11 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
                   className="w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center"
                 >
-                  <Moon className="w-9 h-9 fill-[#FFFDF8] stroke-[#5B4558] stroke-[2.2]" />
+                  {napWoke ? (
+                    <Sun className="w-9 h-9 fill-[#FFFDF8] stroke-[#5B4558] stroke-[2.2]" />
+                  ) : (
+                    <Moon className="w-9 h-9 fill-[#FFFDF8] stroke-[#5B4558] stroke-[2.2]" />
+                  )}
                 </motion.div>
 
                 <div
@@ -1427,14 +1458,14 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                     templateId={artwork.templateId}
                     fills={artwork.fills}
                     strokesByRegion={artwork.strokesByRegion}
-                    animated={!blanketCovered}
-                    sleeping={blanketCovered}
+                    animated={!blanketCovered || napWoke}
+                    sleeping={blanketCovered && !napWoke}
                   />
                 </div>
 
                 {/* 덮인 파스텔 이불 */}
                 <AnimatePresence>
-                  {blanketCovered && (
+                  {blanketCovered && !napWoke && (
                     <motion.div
                       data-blanket-covered="true"
                       initial={{ y: 80, opacity: 0 }}
@@ -1501,46 +1532,26 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                 </motion.button>
               ) : showEndingCard ? (
                 <motion.div
-                  data-episode-ending-card="true"
+                  data-episode-ending-card="to-village"
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  className="flex items-center gap-5 bg-white/90 border-[4px] border-white rounded-[36px] px-7 py-3.5 toy-card-shadow"
+                  className="flex items-center gap-5"
                 >
-                  {/* R1-5: 상단 바에 별 3개가 이미 표시되므로 엔딩 카드 중복 별 제거 — 마을/홈 이동 버튼만 깔끔하게 유지 */}
-
-                  {/* 마을 자유 놀이로 이동 */}
+                  {/* 45번: 홈/끝 버튼 없이 '마을로' 하나만. 누르지 않아도 3초 뒤 자동으로 마을 허브로 이동 */}
                   <motion.button
                     type="button"
                     data-episode-action="finish-to-village"
-                    aria-label="오늘의 이야기 끝내고 마을로 가기"
-                    whileHover={{ scale: 1.07 }}
+                    aria-label="몽실이랑 마을 구경 가기"
+                    animate={prefersReducedMotion ? undefined : { scale: [1, 1.08, 1] }}
+                    transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
                     whileTap={{ scale: 0.92 }}
-                    onClick={() => {
-                      triggerTouchFeedback('celebrate');
-                      onFinishToVillage(artwork, episode.starReward);
-                    }}
+                    onClick={goToVillageOnce}
                     style={{
                       background: 'linear-gradient(135deg, #FF9BB8 0%, #FFE282 50%, #96D6F5 100%)',
                     }}
-                    className="w-20 h-20 rounded-full border-[4px] border-white text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                    className="w-24 h-24 rounded-full border-[4px] border-white text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
                   >
-                    <Castle className="w-10 h-10 stroke-[2.4]" />
-                  </motion.button>
-
-                  {/* 홈으로 이동 */}
-                  <motion.button
-                    type="button"
-                    data-episode-action="finish-to-home"
-                    aria-label="오늘의 이야기 끝내고 홈으로 가기"
-                    whileHover={{ scale: 1.07 }}
-                    whileTap={{ scale: 0.92 }}
-                    onClick={() => {
-                      triggerTouchFeedback('tap', 4);
-                      onFinishToHome(artwork, episode.starReward);
-                    }}
-                    className="w-20 h-20 rounded-full bg-white border-[3px] border-[#E7D8EC] text-[#6B506E] toy-btn-shadow flex items-center justify-center cursor-pointer"
-                  >
-                    <Home className="w-9 h-9 stroke-[2.5]" />
+                    <Castle className="w-12 h-12 stroke-[2.4]" />
                   </motion.button>
                 </motion.div>
               ) : (

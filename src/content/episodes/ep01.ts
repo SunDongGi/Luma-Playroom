@@ -117,12 +117,12 @@ export const EPISODE_01: EpisodeDefinition = {
       complete: {
         id: 'ep01-bedtime-complete',
         speaker: 'fairy',
-        text: '잘 자, 친구야…',
+        text: '쿨쿨… 잠깐만 낮잠 잘게…',
       },
       extraLine: {
         id: 'ep01-bedtime-next',
         speaker: 'fairy',
-        text: '또 만나!',
+        text: '음냐… 잘 잤다! 친구야, 우리 마을 구경 가자!',
       },
     },
   },
