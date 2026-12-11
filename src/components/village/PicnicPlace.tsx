@@ -6,6 +6,7 @@ import { Castle, Home } from 'lucide-react';
 import bgGarden from '../../assets/backgrounds/bg_garden_morning.webp';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
+import { ReplayVoiceButton } from './ReplayVoiceButton';
 import { soundEngine } from '../../utils/soundEngine';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
@@ -58,6 +59,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
   const [matched, setMatched] = useState(0);
   const [treeShake, setTreeShake] = useState(0);
   const [requestShown, setRequestShown] = useState(false);
+  const [replayShake, setReplayShake] = useState(0);
   const [hint, setHint] = useState<'tree' | 'fruit' | null>(null);
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
   const [cheer, setCheer] = useState(0);
@@ -333,8 +335,14 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       <AnimatePresence>
         {requestShown && phase !== 'done' && (
           <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
+            key={`picnic-thought-${replayShake}`}
+            initial={{ scale: replayShake > 0 ? 1 : 0, opacity: replayShake > 0 ? 1 : 0 }}
+            animate={
+              replayShake > 0
+                ? { scale: [1, 1.14, 0.96, 1.06, 1], rotate: [0, -7, 7, -4, 0], opacity: 1 }
+                : { scale: 1, opacity: 1 }
+            }
+            transition={{ duration: replayShake > 0 ? 0.55 : 0.3 }}
             exit={{ scale: 0, opacity: 0 }}
             data-picnic-thought={target}
             className="absolute z-20 left-[60%] top-[26%] origin-bottom-right"
@@ -390,6 +398,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       >
         <Home className="w-9 h-9 text-[#5B4558]" />
       </motion.button>
+      <ReplayVoiceButton onReplay={() => setReplayShake((k) => k + 1)} />
 
       <AnimatePresence>
         {phase === 'done' && (

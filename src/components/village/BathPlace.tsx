@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Castle, Home } from 'lucide-react';
 import { MongsilArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
+import { ReplayVoiceButton } from './ReplayVoiceButton';
 import { soundEngine } from '../../utils/soundEngine';
 import { usePalmRejection } from '../../engine/usePalmRejection';
 import { narrationManager } from '../../engine/narrationManager';
@@ -58,6 +59,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
   const [giggle, setGiggle] = useState(0);
   const [duckHop, setDuckHop] = useState(0);
   const [hintTarget, setHintTarget] = useState<'dungsil' | 'shower' | null>(null);
+  const [replayShake, setReplayShake] = useState(0);
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
 
   const foamIdRef = useRef(1);
@@ -360,7 +362,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
         animate={hintTarget === 'shower' ? { rotate: [0, -10, 10, 0] } : { rotate: 0 }}
         transition={{ duration: 0.8, repeat: hintTarget === 'shower' ? Infinity : 0 }}
         onClick={() => shower()}
-        className="absolute z-20 left-[18%] top-[6%] w-[120px] h-[120px] rounded-full bg-white/90 border-[4px] border-[#5B4558] flex items-center justify-center toy-card-shadow"
+        className="absolute z-20 left-[21%] top-[6%] w-[120px] h-[120px] rounded-full bg-white/90 border-[4px] border-[#5B4558] flex items-center justify-center toy-card-shadow"
       >
         <svg viewBox="0 0 80 80" className="w-16 h-16">
           <path d="M12 30 Q12 14 30 14 H44" fill="none" stroke={INK} strokeWidth="6" strokeLinecap="round" />
@@ -434,16 +436,38 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
           className="absolute z-20 left-[52%] top-[6%] flex items-center gap-2 rounded-[40px] bg-white border-[4px] border-[#5B4558] px-4 py-2 toy-card-shadow"
         >
           <motion.div
-            animate={step === 0 ? { scale: [1, 1.12, 1] } : { scale: 0.85, opacity: 0.55 }}
-            transition={{ duration: 1, repeat: step === 0 ? Infinity : 0 }}
+            key={`bath-foam-step-${step === 0 ? replayShake : 0}`}
+            animate={
+              step === 0 && replayShake > 0
+                ? { scale: [1, 1.24, 0.94, 1.12, 1], rotate: [0, -10, 10, -5, 0] }
+                : step === 0
+                ? { scale: [1, 1.12, 1] }
+                : { scale: 0.85, opacity: 0.55 }
+            }
+            transition={
+              step === 0 && replayShake > 0
+                ? { duration: 0.55 }
+                : { duration: 1, repeat: step === 0 ? Infinity : 0 }
+            }
             className="w-[76px] h-[56px]"
           >
             <FoamIcon className="w-full h-full" />
           </motion.div>
           <svg viewBox="0 0 30 20" className="w-7 h-5"><path d="M4 10 H22 M16 4 L23 10 L16 16" fill="none" stroke={INK} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <motion.div
-            animate={step === 1 ? { scale: [1, 1.12, 1] } : { scale: 1 }}
-            transition={{ duration: 1, repeat: step === 1 ? Infinity : 0 }}
+            key={`bath-water-step-${step === 1 ? replayShake : 0}`}
+            animate={
+              step === 1 && replayShake > 0
+                ? { scale: [1, 1.24, 0.94, 1.12, 1], rotate: [0, -10, 10, -5, 0] }
+                : step === 1
+                ? { scale: [1, 1.12, 1] }
+                : { scale: 1 }
+            }
+            transition={
+              step === 1 && replayShake > 0
+                ? { duration: 0.55 }
+                : { duration: 1, repeat: step === 1 ? Infinity : 0 }
+            }
             className="w-[76px] h-[56px]"
           >
             <WaterIcon className="w-full h-full" />
@@ -476,6 +500,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
       >
         <Home className="w-9 h-9 text-[#5B4558]" />
       </motion.button>
+      <ReplayVoiceButton onReplay={() => setReplayShake((k) => k + 1)} />
 
       <AnimatePresence>
         {phase === 'clean' && (

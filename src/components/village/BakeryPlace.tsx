@@ -6,6 +6,7 @@ import { Castle, Home } from 'lucide-react';
 import bgBakeryMid from '../../assets/backgrounds/bg_bakery_mid.webp';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
+import { ReplayVoiceButton } from './ReplayVoiceButton';
 import { soundEngine } from '../../utils/soundEngine';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
@@ -109,6 +110,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
   const [doughSquish, setDoughSquish] = useState(0);
   const [requestCount] = useState<1 | 2 | 3>(() => pickRequestCount(progressRef.current.completedCount));
   const [requestShown, setRequestShown] = useState(false);
+  const [replayShake, setReplayShake] = useState(0);
   const [hintTarget, setHintTarget] = useState<'topping' | 'oven' | 'tray' | null>(null);
   const [slotGlow, setSlotGlow] = useState(false);
   const [dungsilHappy, setDungsilHappy] = useState(0);
@@ -305,6 +307,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       >
         <Home className="w-9 h-9 text-[#5B4558]" />
       </motion.button>
+      <ReplayVoiceButton onReplay={() => setReplayShake((k) => k + 1)} />
 
       {/* 토핑 6개 (상단, 하단 가장자리 피함) */}
       <div className="absolute z-20 left-[24%] right-[26%] top-[11%] flex justify-between">
@@ -445,8 +448,14 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
         <AnimatePresence>
           {requestShown && phase !== 'thanks' && (
             <motion.div
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
+              key={`bakery-thought-${replayShake}`}
+              initial={{ scale: replayShake > 0 ? 1 : 0, opacity: replayShake > 0 ? 1 : 0 }}
+              animate={
+                replayShake > 0
+                  ? { scale: [1, 1.14, 0.96, 1.06, 1], rotate: [0, -7, 7, -4, 0], opacity: 1 }
+                  : { scale: 1, opacity: 1 }
+              }
+              transition={{ duration: replayShake > 0 ? 0.55 : 0.3 }}
               exit={{ scale: 0, opacity: 0 }}
               data-bakery-thought={requestCount}
               className="absolute top-[2%] left-[-92%] w-[90%] origin-right"

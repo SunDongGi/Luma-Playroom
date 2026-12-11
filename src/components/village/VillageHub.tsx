@@ -12,6 +12,7 @@ import bgHomeFar from '../../assets/backgrounds/bg_home_far.webp';
 import bgHomeMid from '../../assets/backgrounds/bg_home_mid.webp';
 import { LightingOverlay } from '../quality/QualityBase';
 import { FingerGuideHint } from '../FingerGuideHint';
+import { ReplayVoiceButton } from './ReplayVoiceButton';
 import { ColoringArtworkSvg } from '../ColoringTemplates';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { ColoredArtworkData } from '../../assets/themes/cloud-rainbow';
@@ -495,6 +496,8 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [showRainbow, setShowRainbow] = useState(false);
   const [raining, setRaining] = useState(false);
   const [mongsilHopKey, setMongsilHopKey] = useState(0);
+  const [replayShakeKey, setReplayShakeKey] = useState(0);
+  const [shakeBuildingId, setShakeBuildingId] = useState<string | null>(null);
   const [reduced, setReduced] = useState(false);
   const idleTimerRef = useRef<number>(0);
   const guideEndTimerRef = useRef<number>(0);
@@ -658,9 +661,10 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       {BUILDINGS.map(({ id, label, spot, Art }) => {
         const isNew = !visited.includes(id);
         const isGuided = guideTarget === id;
+        const isReplayShaking = shakeBuildingId === id && replayShakeKey > 0;
         return (
           <motion.button
-            key={id}
+            key={isReplayShaking ? `${id}-shake-${replayShakeKey}` : id}
             type="button"
             aria-label={label}
             data-hub-building={id}
@@ -670,6 +674,8 @@ export const VillageHub: React.FC<VillageHubProps> = ({
             animate={
               openingId === id
                 ? { scale: [1, 1.12, 1.6], opacity: [1, 1, 0] }
+                : isReplayShaking && !reduced
+                ? { rotate: [0, -8, 8, -5, 5, 0], scale: [1, 1.1, 1] }
                 : isGuided && !reduced
                 ? { y: [0, -10, 0], scale: [1, 1.04, 1] }
                 : { y: 0, scale: 1, opacity: 1 }
@@ -677,6 +683,8 @@ export const VillageHub: React.FC<VillageHubProps> = ({
             transition={
               openingId === id
                 ? { duration: 0.52, ease: 'easeIn' }
+                : isReplayShaking
+                ? { duration: 0.55 }
                 : isGuided
                 ? { duration: 0.9, repeat: Infinity }
                 : { duration: 0.3 }
@@ -776,6 +784,20 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[7]">
         <LightingOverlay preset="morning" />
       </div>
+
+      {/* 상단 좌측: 다시 듣기 버튼 (72px, 글자 없음) */}
+      <ReplayVoiceButton
+        positionClassName="left-5 top-5"
+        onReplay={() => {
+          const target =
+            guideTarget ??
+            BUILDINGS.find((b) => !visited.includes(b.id))?.id ??
+            BUILDINGS[0]?.id ??
+            null;
+          setShakeBuildingId(target);
+          setReplayShakeKey((k) => k + 1);
+        }}
+      />
 
       {/* 상단 버튼: 소리 · 부모 설정(글자 없음, 72px) */}
       <header className="absolute z-[20] top-4 right-5 flex items-center gap-3">
