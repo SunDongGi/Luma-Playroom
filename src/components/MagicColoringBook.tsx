@@ -15,7 +15,6 @@ import {
   Wand2,
   Castle,
   ArrowLeft,
-  Lock,
   Star,
 } from 'lucide-react';
 import {
@@ -837,10 +836,12 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
                       : 'bg-white/55 opacity-75'
                   }`}
                 >
-                  <TemplateThumbnail templateId={id} />
+                  <span className={unlocked ? 'contents' : 'contents [&>*]:opacity-45 [&>*]:grayscale'}>
+                    <TemplateThumbnail templateId={id} />
+                  </span>
                   {!unlocked && (
                     <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FFE28A] border-2 border-white shadow-sm flex items-center justify-center">
-                      <Lock className="w-3 h-3 text-[#5B4558] stroke-[2.8]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#5B4558] fill-[#FFF6C8] stroke-[2.4]" />
                     </span>
                   )}
                 </motion.button>

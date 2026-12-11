@@ -16,6 +16,8 @@ import { ParentalGateModal } from './components/ParentalGateModal';
 import { ConfettiStars } from './components/ConfettiStars';
 import { Ep02DebugEntry } from './ep02/Ep02DebugEntry';
 import { QualityDemoScreen } from './components/quality/QualityDemoScreen';
+import { VillageHub } from './components/village/VillageHub';
+import { playLog } from './engine/playLog';
 import {
   ColoredArtworkData,
   getColoringAssetByFairyIndex,
@@ -30,7 +32,8 @@ const VILLAGE_STICKERS_KEY = 'luma_playroom_village_stickers_v2';
 const STARDUST_STORAGE_KEY = 'luma_playroom_stardust_v2';
 
 export default function App() {
-  const [screen, setScreen] = useState<GameScreen | 'ep02-debug' | 'quality-demo'>('home');
+  // 47번: 앱 첫 화면은 마을 허브. 기존 카드 홈('home')은 부모 화면에서만 들어감
+  const [screen, setScreen] = useState<GameScreen | 'hub' | 'ep02-debug' | 'quality-demo'>('hub');
   const [activeColoringTemplateId, setActiveColoringTemplateId] =
     useState<ColoringTemplateId>('cloud-fairy-red');
 
@@ -115,6 +118,11 @@ export default function App() {
       // 스토리지 예외 무시
     }
   }, [stardust]);
+
+  // 47번 로컬 플레이 로그: 화면(장소) 진입 기록 — 기기 안에만 저장
+  useEffect(() => {
+    playLog.enter(screen);
+  }, [screen]);
 
   // 아이패드 Safari 가로 모드에서 핀치 줌, 더블탭 확대, 텍스트 선택, 바운스 스크롤, 컨텍스트 메뉴 차단
   useEffect(() => {
@@ -211,7 +219,8 @@ export default function App() {
     handleEarnStardust(starReward);
     episodeEngine.completeCurrentEpisode(starReward);
     setUnlockBurstKey((k) => k + 1);
-    setScreen('stickers');
+    // 45번: 1화 끝 = "마을이 생겼다" → 마을 허브로
+    setScreen('hub');
   };
 
   /** 6단계 에피소드 완료 → 요정 마을 입주 + 별 보상 적립 + 홈 이동 */
@@ -224,7 +233,7 @@ export default function App() {
     handleEarnStardust(starReward);
     episodeEngine.completeCurrentEpisode(starReward);
     setUnlockBurstKey((k) => k + 1);
-    setScreen('home');
+    setScreen('hub');
   };
 
   /** 마을의 반짝이는 빈 액자 클릭 → 해당 색상 구름 요정의 매직 색칠북으로 직행 */
@@ -254,6 +263,25 @@ export default function App() {
       <ConfettiStars burstKey={unlockBurstKey} originX={50} originY={50} count={44} />
 
       <AnimatePresence mode="wait">
+        {screen === 'hub' && (
+          <motion.div
+            key="hub"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.28 }}
+            className="w-full h-full"
+          >
+            <VillageHub
+              isMuted={isMuted}
+              onToggleMute={handleToggleMute}
+              onOpenParents={() => setParentsModalOpen(true)}
+              onEnterPlace={(place) => handleSelectGame(place)}
+              mongsilArtwork={episodeEngine.state.fairyColorings['ep01']}
+            />
+          </motion.div>
+        )}
+
         {screen === 'home' && (
           <motion.div
             key="home"
@@ -307,7 +335,7 @@ export default function App() {
               onFinishToVillage={handleFinishEpisodeToVillage}
               onFinishToHome={handleFinishEpisodeToHome}
               onRequestParents={() => setParentsModalOpen(true)}
-              onGoHome={() => setScreen('home')}
+              onGoHome={() => setScreen('hub')}
             />
           </motion.div>
         )}
@@ -324,7 +352,7 @@ export default function App() {
             <MagicColoringBook
               initialTemplateId={activeColoringTemplateId}
               isUnlocked={isUnlocked}
-              onGoHome={() => setScreen('home')}
+              onGoHome={() => setScreen('hub')}
               onSendToVillage={handleSendArtworkToVillage}
               onRequestParents={() => setParentsModalOpen(true)}
             />
@@ -341,7 +369,7 @@ export default function App() {
             className="w-full h-full"
           >
             <AnimalShadowPuzzle
-              onGoHome={() => setScreen('home')}
+              onGoHome={() => setScreen('hub')}
               stardust={stardust}
               onEarnStardust={handleEarnStardust}
             />
@@ -358,7 +386,7 @@ export default function App() {
             className="w-full h-full"
           >
             <SoundBubblePop
-              onGoHome={() => setScreen('home')}
+              onGoHome={() => setScreen('hub')}
               villageFairies={villageFairies}
               onEarnStardust={handleEarnStardust}
             />
@@ -375,7 +403,7 @@ export default function App() {
             className="w-full h-full"
           >
             <StickerPlayground
-              onGoHome={() => setScreen('home')}
+              onGoHome={() => setScreen('hub')}
               isUnlocked={isUnlocked}
               stardust={stardust}
               villageFairies={villageFairies}
@@ -397,7 +425,7 @@ export default function App() {
           >
             <Ep02DebugEntry
               globalSubscriptionUnlocked={isUnlocked}
-              onExit={() => setScreen('home')}
+              onExit={() => setScreen('hub')}
             />
           </motion.div>
         )}
@@ -411,7 +439,7 @@ export default function App() {
             transition={{ duration: 0.2 }}
             className="w-full h-full"
           >
-            <QualityDemoScreen onExit={() => setScreen('home')} />
+            <QualityDemoScreen onExit={() => setScreen('hub')} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -433,6 +461,7 @@ export default function App() {
         }
         onOpenEp02Debug={() => setScreen('ep02-debug')}
         onOpenQualityDemo={() => setScreen('quality-demo')}
+        onOpenOldHome={() => setScreen('home')}
         onClose={() => setParentsModalOpen(false)}
         onUnlockAll={handleUnlockAll}
         onResetLock={handleResetLock}

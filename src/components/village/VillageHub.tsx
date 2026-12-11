@@ -1,0 +1,716 @@
+// 47번 마을 허브 lite (회의 #11·#11-2)
+// - 홈 카드 선반 대신 "걸어 들어가는 마을" 한 화면(가로 스크롤 없음 — 4세가 길을 잃지 않게)
+// - 건물 = 입구: 이야기 극장(1화) · 화가의 집(색칠) · 무지개 성(스티커) · 장난감 가게(퍼즐) · 방울 분수(버블)
+// - 창문 안 미리보기 루프로 무엇을 하는 곳인지 글자 없이 보여줌. 안 가 본 곳은 리본+반짝임
+// - 탭 반응 소품 12개(46번 반응 동사), 숨은 놀람: 해 3탭 무지개 / 연못 3탭 오리 / 둥실 3탭 비 / 나무 3탭 사과
+// - 무입력 7초면 몽실이 안 가 본 곳 앞으로 날아가 안내(손가락 힌트). 글자·숫자·물음표·자물쇠 없음
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Settings, Volume2, VolumeX } from 'lucide-react';
+import bgHomeFar from '../../assets/backgrounds/bg_home_far.webp';
+import bgHomeMid from '../../assets/backgrounds/bg_home_mid.webp';
+import { LightingOverlay } from '../quality/QualityBase';
+import { FingerGuideHint } from '../FingerGuideHint';
+import { ColoringArtworkSvg } from '../ColoringTemplates';
+import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
+import { ColoredArtworkData } from '../../assets/themes/cloud-rainbow';
+import { ReactiveProp, ReactivePropState } from './ReactiveProp';
+import { soundEngine } from '../../utils/soundEngine';
+import { narrationManager } from '../../engine/narrationManager';
+import { playLog } from '../../engine/playLog';
+import { HUB_GUIDE_ORDER, HUB_LINES, HubPlaceId } from '../../content/village/hub';
+
+const INK = '#5B4558';
+const VISITED_KEY = 'luma_playroom_hub_visited_v1';
+const IDLE_GUIDE_MS = 7000;
+const GUIDE_VOICE_GAP_MS = 18000;
+
+let greetedThisAppSession = false;
+
+interface VillageHubProps {
+  isMuted: boolean;
+  onToggleMute: () => void;
+  onOpenParents: () => void;
+  onEnterPlace: (place: HubPlaceId) => void;
+  /** 1화에서 아이가 칠한 몽실(있으면 그 색 그대로 마을에 나옴) */
+  mongsilArtwork?: ColoredArtworkData;
+}
+
+function readVisited(): HubPlaceId[] {
+  try {
+    const raw = window.localStorage.getItem(VISITED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeVisited(v: HubPlaceId[]) {
+  try {
+    window.localStorage.setItem(VISITED_KEY, JSON.stringify(v));
+  } catch {
+    // 저장 실패 무시
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 건물 그림 (코드 SVG, plum 외곽선)
+// ---------------------------------------------------------------------------
+type BuildingArtProps = { open: boolean; reduced: boolean };
+
+const TheaterArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
+  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    {/* 천막 지붕 */}
+    <path d="M20 80 Q100 10 180 80 Z" fill="#F9A8C9" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+    <path d="M60 80 Q100 30 100 80 M140 80 Q100 30 100 80" fill="none" stroke="#FFF0F6" strokeWidth="6" opacity="0.8" />
+    <path d="M100 18 L104 6 L108 18 Z" fill="#FFB52E" stroke={INK} strokeWidth="3" />
+    <circle cx="106" cy="4" r="6" fill="#FFE282" stroke={INK} strokeWidth="3" />
+    {/* 몸체 */}
+    <rect x="28" y="78" width="144" height="110" rx="14" fill="#FFF7E6" stroke={INK} strokeWidth="5" />
+    {/* 무대 창(미리보기: 커튼이 살랑, 별 조명) */}
+    <rect x="50" y="94" width="100" height="58" rx="10" fill="#3E3A6B" stroke={INK} strokeWidth="4" />
+    <motion.path
+      d="M52 96 Q70 120 64 150 L52 150 Z"
+      fill="#FF7FA8"
+      stroke={INK}
+      strokeWidth="3"
+      animate={reduced ? undefined : { d: ['M52 96 Q70 120 64 150 L52 150 Z', 'M52 96 Q76 120 70 150 L52 150 Z', 'M52 96 Q70 120 64 150 L52 150 Z'] }}
+      transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+    />
+    <motion.path
+      d="M148 96 Q130 120 136 150 L148 150 Z"
+      fill="#FF7FA8"
+      stroke={INK}
+      strokeWidth="3"
+      animate={reduced ? undefined : { d: ['M148 96 Q130 120 136 150 L148 150 Z', 'M148 96 Q124 120 130 150 L148 150 Z', 'M148 96 Q130 120 136 150 L148 150 Z'] }}
+      transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+    />
+    <motion.path
+      d="M100 108 L104 118 L114 119 L106 125 L109 135 L100 129 L91 135 L94 125 L86 119 L96 118 Z"
+      fill="#FFE282"
+      stroke={INK}
+      strokeWidth="2.5"
+      animate={reduced ? undefined : { scale: [1, 1.15, 1], opacity: [0.8, 1, 0.8] }}
+      transition={{ duration: 1.8, repeat: Infinity }}
+      style={{ transformOrigin: '100px 122px' }}
+    />
+    {/* 문 */}
+    <rect x="84" y="156" width="32" height="32" rx="8" fill="#C98BB0" stroke={INK} strokeWidth="4" />
+    <motion.rect
+      x="84" y="156" width="32" height="32" rx="8" fill="#FFE8F2" stroke={INK} strokeWidth="4"
+      animate={{ scaleX: open ? 0.15 : 1 }}
+      style={{ transformOrigin: '84px 172px' }}
+      transition={{ duration: 0.3 }}
+    />
+  </svg>
+);
+
+const PainterHouseArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
+  const swatches = ['#FF9BB8', '#FFE282', '#96D6F5', '#7FD8C3', '#D5B5F7'];
+  return (
+    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+      {/* 팔레트 지붕 */}
+      <path d="M18 86 C20 40 70 18 112 24 C160 30 186 60 182 86 Z" fill="#FFF2D6" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+      {swatches.map((c, i) => (
+        <circle key={c} cx={52 + i * 24} cy={i % 2 ? 50 : 62} r="9" fill={c} stroke={INK} strokeWidth="3" />
+      ))}
+      {/* 붓 굴뚝 */}
+      <rect x="150" y="8" width="12" height="40" rx="5" fill="#C4A27A" stroke={INK} strokeWidth="3.5" />
+      <path d="M148 8 Q156 -8 164 8 Z" fill="#FF9BB8" stroke={INK} strokeWidth="3.5" />
+      <rect x="30" y="84" width="140" height="104" rx="14" fill="#FFFDFD" stroke={INK} strokeWidth="5" />
+      {/* 창(미리보기: 색이 차례로 칠해짐) */}
+      <rect x="44" y="100" width="56" height="46" rx="10" fill="#FFFFFF" stroke={INK} strokeWidth="4" />
+      <motion.rect
+        x="50" y="106" width="44" height="34" rx="6"
+        animate={reduced ? { fill: swatches[0] } : { fill: swatches }}
+        transition={{ duration: 6, repeat: Infinity, ease: 'linear' }}
+        opacity={0.75}
+      />
+      <path d="M58 132 C64 116 78 116 86 126" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <rect x="112" y="128" width="40" height="60" rx="10" fill="#96D6F5" stroke={INK} strokeWidth="4" />
+      <motion.rect
+        x="112" y="128" width="40" height="60" rx="10" fill="#D7EEFF" stroke={INK} strokeWidth="4"
+        animate={{ scaleX: open ? 0.15 : 1 }}
+        style={{ transformOrigin: '112px 158px' }}
+        transition={{ duration: 0.3 }}
+      />
+      <circle cx="144" cy="160" r="3" fill={INK} />
+    </svg>
+  );
+};
+
+const ToyShopArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
+  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    {/* 줄무늬 차양 */}
+    <path d="M22 70 L100 22 L178 70 Z" fill="#8CCBF2" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+    <rect x="30" y="70" width="140" height="118" rx="12" fill="#FFF8EE" stroke={INK} strokeWidth="5" />
+    <path d="M30 70 h140 v18 q-17.5 14 -35 0 q-17.5 14 -35 0 q-17.5 14 -35 0 q-17.5 14 -35 0 Z" fill="#FFE282" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+    {/* 창(미리보기: 퍼즐 조각이 쏙 끼워짐) */}
+    <rect x="44" y="104" width="64" height="50" rx="10" fill="#EAF5FF" stroke={INK} strokeWidth="4" />
+    <path d="M58 116 h16 a6 6 0 1 1 10 0 h8 v12 a6 6 0 1 0 0 10 v10 h-34 Z" fill="#D5B5F7" stroke={INK} strokeWidth="3" opacity="0.45" />
+    <motion.path
+      d="M58 116 h16 a6 6 0 1 1 10 0 h8 v12 a6 6 0 1 0 0 10 v10 h-34 Z"
+      fill="#D5B5F7"
+      stroke={INK}
+      strokeWidth="3"
+      animate={reduced ? undefined : { x: [18, 0, 0, 18], y: [-10, 0, 0, -10], opacity: [0.9, 1, 1, 0.9] }}
+      transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut', times: [0, 0.35, 0.8, 1] }}
+    />
+    <rect x="120" y="126" width="38" height="62" rx="10" fill="#FFB52E" stroke={INK} strokeWidth="4" />
+    <motion.rect
+      x="120" y="126" width="38" height="62" rx="10" fill="#FFE7B8" stroke={INK} strokeWidth="4"
+      animate={{ scaleX: open ? 0.15 : 1 }}
+      style={{ transformOrigin: '120px 157px' }}
+      transition={{ duration: 0.3 }}
+    />
+  </svg>
+);
+
+const CastleArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
+  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    {[34, 166].map((x) => (
+      <g key={x}>
+        <rect x={x - 18} y="70" width="36" height="118" rx="8" fill="#F3ECFF" stroke={INK} strokeWidth="5" />
+        <path d={`M${x - 22} 72 L${x} 34 L${x + 22} 72 Z`} fill="#D5B5F7" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+        <motion.path
+          d={`M${x} 34 L${x} 18 L${x + 16} 24 L${x} 30`}
+          fill="#FF9BB8"
+          stroke={INK}
+          strokeWidth="3"
+          animate={reduced ? undefined : { skewY: [0, 8, 0] }}
+          transition={{ duration: 1.6, repeat: Infinity }}
+          style={{ transformOrigin: `${x}px 24px` }}
+        />
+      </g>
+    ))}
+    <rect x="52" y="92" width="96" height="96" rx="10" fill="#FFFDFD" stroke={INK} strokeWidth="5" />
+    <path d="M52 92 v-12 h16 v12 h16 v-12 h16 v12 h16 v-12 h16 v12" fill="none" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
+    {/* 무지개 창 */}
+    <path d="M70 128 A30 30 0 0 1 130 128" fill="none" stroke="#FF9BB8" strokeWidth="7" />
+    <path d="M78 128 A22 22 0 0 1 122 128" fill="none" stroke="#FFE282" strokeWidth="7" />
+    <path d="M86 128 A14 14 0 0 1 114 128" fill="none" stroke="#96D6F5" strokeWidth="7" />
+    <path d="M84 188 v-28 a16 16 0 0 1 32 0 v28 Z" fill="#7FD8C3" stroke={INK} strokeWidth="4" />
+    <motion.path
+      d="M84 188 v-28 a16 16 0 0 1 32 0 v28 Z" fill="#D9F6EE" stroke={INK} strokeWidth="4"
+      animate={{ scaleX: open ? 0.15 : 1 }}
+      style={{ transformOrigin: '84px 174px' }}
+      transition={{ duration: 0.3 }}
+    />
+  </svg>
+);
+
+const FountainArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
+  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    <ellipse cx="100" cy="170" rx="86" ry="24" fill="#C9ECFF" stroke={INK} strokeWidth="5" />
+    <ellipse cx="100" cy="166" rx="70" ry="14" fill="#96D6F5" />
+    <rect x="88" y="96" width="24" height="70" rx="8" fill="#FFF7FB" stroke={INK} strokeWidth="5" />
+    <ellipse cx="100" cy="98" rx="40" ry="12" fill="#FFF7FB" stroke={INK} strokeWidth="5" />
+    {/* 물줄기 + 떠오르는 방울(미리보기) */}
+    <path d="M100 90 C92 60 70 60 64 92 M100 90 C108 60 130 60 136 92" fill="none" stroke="#96D6F5" strokeWidth="5" strokeLinecap="round" />
+    {[0, 1, 2].map((i) => (
+      <motion.circle
+        key={i}
+        cx={80 + i * 20}
+        cy={70}
+        r={9 + (i % 2) * 4}
+        fill="#FFFFFF"
+        fillOpacity={0.55}
+        stroke={['#FF9BB8', '#96D6F5', '#D5B5F7'][i]}
+        strokeWidth="3.5"
+        animate={reduced ? undefined : { cy: [80, 10, -20], opacity: [0, 1, 0] }}
+        transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.8, ease: 'easeOut' }}
+      />
+    ))}
+    <motion.circle
+      cx="100" cy="50" r="18" fill="#FFFFFF" fillOpacity={0.5} stroke="#FFB52E" strokeWidth="4"
+      animate={{ scale: open ? 1.6 : 1, opacity: open ? 0 : 1 }}
+      transition={{ duration: 0.35 }}
+      style={{ transformOrigin: '100px 50px' }}
+    />
+  </svg>
+);
+
+// ---------------------------------------------------------------------------
+// 소품 그림
+// ---------------------------------------------------------------------------
+const SUN_COLORS = ['#FFE282', '#FFC46B', '#FFD0E0'];
+const FLOWER_COLORS = ['#FF9BB8', '#D5B5F7', '#FFE282', '#96D6F5'];
+const MUSHROOM_COLORS = ['#FF9BB8', '#96D6F5', '#D5B5F7'];
+
+const SunArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
+    {Array.from({ length: 8 }).map((_, i) => (
+      <rect key={i} x="47" y="2" width="6" height="16" rx="3" fill={SUN_COLORS[s.colorIndex]} stroke={INK} strokeWidth="2.5" transform={`rotate(${i * 45} 50 50)`} />
+    ))}
+    <circle cx="50" cy="50" r="28" fill={SUN_COLORS[s.colorIndex]} stroke={INK} strokeWidth="4" />
+    <circle cx="41" cy="47" r="3.5" fill={INK} />
+    <circle cx="59" cy="47" r="3.5" fill={INK} />
+    <ellipse cx="36" cy="56" rx="5" ry="3" fill="#FFA4BF" opacity="0.8" />
+    <ellipse cx="64" cy="56" rx="5" ry="3" fill="#FFA4BF" opacity="0.8" />
+    <path d={(s.tier === 3 && s.tapCount > 0) ? 'M42 57 Q50 68 58 57 Z' : 'M43 58 Q50 64 57 58'} fill={(s.tier === 3 && s.tapCount > 0) ? INK : 'none'} stroke={INK} strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);
+
+const CloudArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 120 70" className="w-full h-full overflow-visible">
+    <path d="M22 60 C6 60 4 40 20 38 C18 20 42 14 50 28 C56 10 86 10 90 30 C108 28 116 46 104 58 C100 62 96 62 92 62 Z" fill="#FFFFFF" stroke="#CDBFE0" strokeWidth="4" strokeLinejoin="round" />
+    {s.tapCount > 0 && (
+      <>
+        <path d={s.tier === 2 ? 'M44 40 q4 -4 8 0' : 'M44 42 a3 3 0 1 0 0.1 0'} stroke={INK} strokeWidth="3" fill={s.tier === 2 ? 'none' : INK} strokeLinecap="round" />
+        <path d={s.tier === 2 ? 'M66 40 q4 -4 8 0' : 'M70 42 a3 3 0 1 0 0.1 0'} stroke={INK} strokeWidth="3" fill={s.tier === 2 ? 'none' : INK} strokeLinecap="round" />
+        <path d="M52 50 Q58 55 64 50" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      </>
+    )}
+  </svg>
+);
+
+const TreeArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 100 140" className="w-full h-full overflow-visible">
+    <rect x="42" y="84" width="16" height="54" rx="6" fill="#C4A27A" stroke={INK} strokeWidth="4" />
+    <circle cx="50" cy="58" r="40" fill="#9ED47A" stroke={INK} strokeWidth="4" />
+    <circle cx="30" cy="50" r="6" fill="#FF7F9E" stroke={INK} strokeWidth="2.5" />
+    <circle cx="66" cy="40" r="6" fill="#FF7F9E" stroke={INK} strokeWidth="2.5" />
+    <AnimatePresence>
+      {(s.tier === 3 && s.tapCount > 0) && (
+        <motion.circle
+          key={`apple-${s.tapCount}`}
+          cx="58"
+          r="7"
+          fill="#FF7F9E"
+          stroke={INK}
+          strokeWidth="2.5"
+          initial={{ cy: 70 }}
+          animate={{ cy: [70, 134, 124, 134] }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.9, ease: 'easeIn' }}
+        />
+      )}
+    </AnimatePresence>
+  </svg>
+);
+
+const FlowerArt: React.FC<{ s: ReactivePropState; base: number }> = ({ s, base }) => {
+  const c = FLOWER_COLORS[(base + s.colorIndex) % FLOWER_COLORS.length];
+  return (
+    <svg viewBox="0 0 60 90" className="w-full h-full overflow-visible">
+      <path d="M30 88 V46" stroke="#6FBF73" strokeWidth="5" strokeLinecap="round" />
+      <path d="M30 70 C18 64 14 56 16 52 C24 52 30 60 30 70 Z" fill="#9ED47A" stroke={INK} strokeWidth="2.5" />
+      {Array.from({ length: 5 }).map((_, i) => (
+        <ellipse key={i} cx="30" cy="22" rx="9" ry="15" fill={c} stroke={INK} strokeWidth="2.5" transform={`rotate(${i * 72} 30 34)`} />
+      ))}
+      <circle cx="30" cy="34" r="8" fill="#FFE282" stroke={INK} strokeWidth="2.5" />
+    </svg>
+  );
+};
+
+const PondArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 160 70" className="w-full h-full overflow-visible">
+    <ellipse cx="80" cy="44" rx="76" ry="24" fill="#96D6F5" stroke={INK} strokeWidth="4" />
+    <motion.ellipse
+      key={`ripple-${s.tapCount}`}
+      cx="80" cy="44" rx="20" ry="7" fill="none" stroke="#FFFFFF" strokeWidth="3"
+      initial={{ scale: 0.4, opacity: 0.9 }}
+      animate={{ scale: 2.6, opacity: 0 }}
+      transition={{ duration: 0.9 }}
+      style={{ transformOrigin: '80px 44px' }}
+    />
+    <ellipse cx="46" cy="40" rx="12" ry="5" fill="#7FD8C3" stroke={INK} strokeWidth="2.5" />
+    <AnimatePresence>
+      {(s.tier === 3 && s.tapCount > 0) && (
+        <motion.g
+          key={`duck-${s.tapCount}`}
+          initial={{ y: 30, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 30, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 260, damping: 14 }}
+        >
+          <ellipse cx="104" cy="38" rx="16" ry="10" fill="#FFE282" stroke={INK} strokeWidth="3" />
+          <circle cx="114" cy="24" r="9" fill="#FFE282" stroke={INK} strokeWidth="3" />
+          <path d="M122 24 l8 2 l-8 3 Z" fill="#FFB52E" stroke={INK} strokeWidth="2" />
+          <circle cx="116" cy="22" r="2" fill={INK} />
+        </motion.g>
+      )}
+    </AnimatePresence>
+  </svg>
+);
+
+const MailboxArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 60 100" className="w-full h-full overflow-visible">
+    <rect x="26" y="50" width="8" height="48" rx="3" fill="#C4A27A" stroke={INK} strokeWidth="3" />
+    <path d="M8 56 V32 a22 22 0 0 1 44 0 V56 Z" fill="#FF9BB8" stroke={INK} strokeWidth="4" />
+    <AnimatePresence>
+      {s.open && (
+        <motion.g
+          key="letter"
+          initial={{ y: 10, opacity: 0 }}
+          animate={{ y: -18, opacity: 1 }}
+          exit={{ y: 10, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 240, damping: 12 }}
+        >
+          <rect x="14" y="20" width="32" height="22" rx="3" fill="#FFFFFF" stroke={INK} strokeWidth="3" />
+          <path d="M30 38 C22 32 22 26 26 25 C28 24 30 26 30 28 C30 26 32 24 34 25 C38 26 38 32 30 38 Z" fill="#FF7F9E" />
+        </motion.g>
+      )}
+    </AnimatePresence>
+    <motion.path
+      d="M8 40 h44"
+      stroke={INK}
+      strokeWidth="4"
+      strokeLinecap="round"
+      animate={{ rotate: s.open ? -50 : 0 }}
+      style={{ transformOrigin: '8px 40px' }}
+    />
+  </svg>
+);
+
+const MushroomArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
+  <svg viewBox="0 0 70 80" className="w-full h-full overflow-visible">
+    <rect x="24" y="40" width="22" height="36" rx="10" fill="#FFF7EC" stroke={INK} strokeWidth="3.5" />
+    <path d="M4 44 C4 14 66 14 66 44 Z" fill={MUSHROOM_COLORS[s.colorIndex]} stroke={INK} strokeWidth="3.5" strokeLinejoin="round" />
+    <circle cx="22" cy="32" r="5" fill="#FFFFFF" />
+    <circle cx="42" cy="26" r="6" fill="#FFFFFF" />
+    <circle cx="52" cy="38" r="4" fill="#FFFFFF" />
+  </svg>
+);
+
+// ---------------------------------------------------------------------------
+// 배치(1024x768 아이패드 가로 기준 %, 겹침 최소화)
+// ---------------------------------------------------------------------------
+type Spot = { left: number; bottom: number; width: number };
+
+const BUILDINGS: Array<{ id: HubPlaceId; label: string; spot: Spot; Art: React.FC<BuildingArtProps>; mongsilSpot: { left: number; bottom: number } }> = [
+  { id: 'episode', label: '이야기 극장', spot: { left: 2, bottom: 20, width: 20 }, Art: TheaterArt, mongsilSpot: { left: 16, bottom: 14 } },
+  { id: 'coloring', label: '화가의 집', spot: { left: 23, bottom: 27, width: 16 }, Art: PainterHouseArt, mongsilSpot: { left: 33, bottom: 20 } },
+  { id: 'stickers', label: '무지개 성', spot: { left: 41, bottom: 33, width: 17 }, Art: CastleArt, mongsilSpot: { left: 52, bottom: 26 } },
+  { id: 'puzzle', label: '장난감 가게', spot: { left: 60, bottom: 27, width: 16 }, Art: ToyShopArt, mongsilSpot: { left: 70, bottom: 20 } },
+  { id: 'bubbles', label: '방울 분수', spot: { left: 76, bottom: 14, width: 16 }, Art: FountainArt, mongsilSpot: { left: 74, bottom: 8 } },
+];
+
+const MONGSIL_HOME = { left: 40, bottom: 4 };
+
+export const VillageHub: React.FC<VillageHubProps> = ({
+  isMuted,
+  onToggleMute,
+  onOpenParents,
+  onEnterPlace,
+  mongsilArtwork,
+}) => {
+  const [visited, setVisited] = useState<HubPlaceId[]>(() => readVisited());
+  const [openingId, setOpeningId] = useState<HubPlaceId | null>(null);
+  const [guideTarget, setGuideTarget] = useState<HubPlaceId | null>(null);
+  const [showRainbow, setShowRainbow] = useState(false);
+  const [raining, setRaining] = useState(false);
+  const [mongsilHopKey, setMongsilHopKey] = useState(0);
+  const [reduced, setReduced] = useState(false);
+  const idleTimerRef = useRef<number>(0);
+  const guideEndTimerRef = useRef<number>(0);
+  const lastGuideVoiceAtRef = useRef<number>(0);
+  const guideCursorRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReduced(mq.matches);
+  }, []);
+
+  // 첫 인사(앱 실행당 한 번만 — 놀이에서 돌아올 때마다 말하지 않음)
+  useEffect(() => {
+    if (greetedThisAppSession) return;
+    greetedThisAppSession = true;
+    const t = window.setTimeout(() => {
+      narrationManager.speak(readVisited().length === 0 ? HUB_LINES.greetFirst : HUB_LINES.greetBack);
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const pickGuideTarget = useCallback((): HubPlaceId => {
+    const unvisited = HUB_GUIDE_ORDER.filter((p) => !visited.includes(p));
+    if (unvisited.length > 0) return unvisited[0];
+    guideCursorRef.current = (guideCursorRef.current + 1) % HUB_GUIDE_ORDER.length;
+    return HUB_GUIDE_ORDER[guideCursorRef.current];
+  }, [visited]);
+
+  const scheduleIdleGuide = useCallback(() => {
+    window.clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = window.setTimeout(() => {
+      const target = pickGuideTarget();
+      setGuideTarget(target);
+      const now = Date.now();
+      if (now - lastGuideVoiceAtRef.current > GUIDE_VOICE_GAP_MS) {
+        lastGuideVoiceAtRef.current = now;
+        narrationManager.speak(HUB_LINES[`guide_${target}`]);
+      }
+      window.clearTimeout(guideEndTimerRef.current);
+      guideEndTimerRef.current = window.setTimeout(() => {
+        setGuideTarget(null);
+        scheduleIdleGuide();
+      }, 6000);
+    }, IDLE_GUIDE_MS);
+  }, [pickGuideTarget]);
+
+  useEffect(() => {
+    scheduleIdleGuide();
+    return () => {
+      window.clearTimeout(idleTimerRef.current);
+      window.clearTimeout(guideEndTimerRef.current);
+    };
+  }, [scheduleIdleGuide]);
+
+  const handleAnyPointer = () => {
+    soundEngine.unlock();
+    if (guideTarget) setGuideTarget(null);
+    window.clearTimeout(guideEndTimerRef.current);
+    scheduleIdleGuide();
+  };
+
+  const handleEnter = (id: HubPlaceId) => {
+    if (openingId) return;
+    setOpeningId(id);
+    playLog.tap(`building_${id}`, 'hub');
+    soundEngine.playHarpGlissando(2);
+    if (!visited.includes(id)) {
+      const next = [...visited, id];
+      setVisited(next);
+      writeVisited(next);
+    }
+    window.setTimeout(() => onEnterPlace(id), 520);
+  };
+
+  const handlePropReact = (id: string, s: ReactivePropState) => {
+    playLog.tap(id, 'hub');
+    if (s.tier !== 3) return;
+    if (id === 'sun') {
+      setShowRainbow(true);
+      window.setTimeout(() => setShowRainbow(false), 3200);
+    } else if (id === 'dungsil') {
+      setRaining(true);
+      window.setTimeout(() => setRaining(false), 2400);
+    }
+  };
+
+  const mongsilPos = guideTarget
+    ? BUILDINGS.find((b) => b.id === guideTarget)!.mongsilSpot
+    : MONGSIL_HOME;
+
+  return (
+    <div
+      data-village-hub="true"
+      onPointerDownCapture={handleAnyPointer}
+      className="relative w-full h-full overflow-hidden bg-rainbow-sky select-none"
+    >
+      {/* 배경 3층: 원경(하늘) · 중경(나무·꽃 언덕) · 근경(코드 SVG 길) + 아침 조명 */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <img src={bgHomeFar} alt="" decoding="async" className="absolute inset-0 w-full h-full object-cover object-center" />
+        <img
+          src={bgHomeMid}
+          alt=""
+          decoding="async"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 32%, black 58%)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.65) 32%, black 58%)',
+          }}
+          className="absolute inset-0 w-full h-full object-cover object-bottom"
+        />
+        <svg viewBox="0 0 1000 300" preserveAspectRatio="none" className="absolute bottom-0 left-0 w-full h-[42%]">
+          <path d="M0 120 C200 80 380 110 520 96 C700 78 860 104 1000 90 V300 H0 Z" fill="#CDEBB4" opacity="0.92" />
+          <path d="M0 210 C220 170 420 200 520 160 C640 120 820 170 1000 150 V300 H0 Z" fill="#B7E09A" />
+          <path d="M380 300 C420 230 470 190 520 160 C560 190 600 240 640 300 Z" fill="#F7E6C4" opacity="0.9" />
+        </svg>
+      </div>
+
+      {/* 숨은 놀람: 해 3탭 → 하늘 무지개 */}
+      <AnimatePresence>
+        {showRainbow && (
+          <motion.svg
+            key="rainbow"
+            viewBox="0 0 1000 400"
+            className="pointer-events-none absolute left-0 top-[4%] w-full h-[55%] z-[1]"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 0.85, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8 }}
+          >
+            {['#FF9BB8', '#FFC46B', '#FFE282', '#7FD8C3', '#96D6F5', '#D5B5F7'].map((c, i) => (
+              <path key={c} d={`M${120 + i * 26} 400 A${380 - i * 26} ${330 - i * 26} 0 0 1 ${880 - i * 26} 400`} fill="none" stroke={c} strokeWidth="24" strokeLinecap="round" />
+            ))}
+          </motion.svg>
+        )}
+      </AnimatePresence>
+
+      {/* 하늘 소품 */}
+      <ReactiveProp id="sun" ariaLabel="해님" verb="bounce" secondaryVerb="colorCycle" colorCount={SUN_COLORS.length} material="star" noShadow
+        className="z-[2]" style={{ left: '5%', top: '7%', width: '9%', aspectRatio: '1' }}
+        render={(s) => <SunArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="cloud_a" ariaLabel="구름" verb="bounce" secondaryVerb="wobble" material="cloud" noShadow
+        className="z-[2]" style={{ left: '28%', top: '6%', width: '12%', aspectRatio: '12 / 7' }}
+        render={(s) => <CloudArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="cloud_b" ariaLabel="작은 구름" verb="wobble" secondaryVerb="bounce" material="cloud" noShadow
+        className="z-[2]" style={{ left: '68%', top: '9%', width: '9%', aspectRatio: '12 / 7' }}
+        render={(s) => <CloudArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="dungsil" ariaLabel="둥실" verb="bounce" secondaryVerb="wobble" material="water" noShadow
+        className="z-[2]" style={{ left: '45%', top: '13%', width: '10%', aspectRatio: '220 / 200' }}
+        render={() => (
+          <motion.div
+            className="w-full h-full"
+            animate={reduced ? undefined : { y: [0, -6, 0] }}
+            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+          >
+            <DungsilArt raining={raining} />
+          </motion.div>
+        )}
+        onReact={handlePropReact} />
+
+      {/* 건물(입구) */}
+      {BUILDINGS.map(({ id, label, spot, Art }) => {
+        const isNew = !visited.includes(id);
+        const isGuided = guideTarget === id;
+        return (
+          <motion.button
+            key={id}
+            type="button"
+            aria-label={label}
+            data-hub-building={id}
+            data-hub-new={isNew ? 'true' : 'false'}
+            onClick={() => handleEnter(id)}
+            whileTap={{ scaleX: 1.06, scaleY: 0.92 }}
+            animate={
+              openingId === id
+                ? { scale: [1, 1.12, 1.6], opacity: [1, 1, 0] }
+                : isGuided && !reduced
+                ? { y: [0, -10, 0], scale: [1, 1.04, 1] }
+                : { y: 0, scale: 1, opacity: 1 }
+            }
+            transition={
+              openingId === id
+                ? { duration: 0.52, ease: 'easeIn' }
+                : isGuided
+                ? { duration: 0.9, repeat: Infinity }
+                : { duration: 0.3 }
+            }
+            className="absolute z-[3] bg-transparent border-0 p-0 cursor-pointer touch-manipulation"
+            style={{
+              left: `${spot.left}%`,
+              bottom: `${spot.bottom}%`,
+              width: `${spot.width}%`,
+              aspectRatio: '1',
+              transformOrigin: '50% 100%',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[-3%] w-[80%] h-[9%] rounded-full" style={{ backgroundColor: 'rgba(91,69,88,0.15)' }} />
+            <Art open={openingId === id} reduced={reduced} />
+            {isNew && (
+              <motion.span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-[4%] right-[4%] w-[26%] aspect-square"
+                animate={reduced ? undefined : { rotate: [0, 8, -8, 0], scale: [1, 1.1, 1] }}
+                transition={{ duration: 2.4, repeat: Infinity }}
+              >
+                <svg viewBox="0 0 60 60" className="w-full h-full overflow-visible">
+                  <path d="M30 30 C18 14 4 20 8 32 C12 42 24 38 30 30 Z" fill="#FF9BB8" stroke={INK} strokeWidth="3" />
+                  <path d="M30 30 C42 14 56 20 52 32 C48 42 36 38 30 30 Z" fill="#FF9BB8" stroke={INK} strokeWidth="3" />
+                  <circle cx="30" cy="30" r="6" fill="#FFE282" stroke={INK} strokeWidth="3" />
+                  <path d="M50 4 L52 10 L58 11 L53 14 L55 20 L50 16 L45 20 L47 14 L42 11 L48 10 Z" fill="#FFE282" stroke={INK} strokeWidth="2" />
+                </svg>
+              </motion.span>
+            )}
+            <FingerGuideHint visible={isGuided} className="absolute top-[30%] left-[40%]" />
+          </motion.button>
+        );
+      })}
+
+      {/* 근경 소품 */}
+      <ReactiveProp id="tree" ariaLabel="사과나무" verb="wobble" material="wood"
+        className="z-[4]" style={{ left: '91%', bottom: '24%', width: '8%', aspectRatio: '100 / 140' }}
+        render={(s) => <TreeArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="mushroom" ariaLabel="버섯" verb="bounce" secondaryVerb="colorCycle" colorCount={MUSHROOM_COLORS.length} material="candy"
+        className="z-[5]" style={{ left: '13%', bottom: '4%', width: '6%', aspectRatio: '70 / 80' }}
+        render={(s) => <MushroomArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="mailbox" ariaLabel="우체통" verb="openClose" secondaryVerb="wobble" material="wood"
+        className="z-[5]" style={{ left: '23%', bottom: '5%', width: '5%', aspectRatio: '60 / 100' }}
+        render={(s) => <MailboxArt s={s} />} onReact={handlePropReact} />
+      {[{ id: 'flower_a', left: 2, base: 0 }, { id: 'flower_b', left: 31, base: 1 }, { id: 'flower_c', left: 57, base: 2 }].map((f) => (
+        <ReactiveProp key={f.id} id={f.id} ariaLabel="꽃" verb="wobble" secondaryVerb="colorCycle" colorCount={FLOWER_COLORS.length} material="flower"
+          className="z-[5]" style={{ left: `${f.left}%`, bottom: '3%', width: '5%', aspectRatio: '60 / 90' }}
+          render={(s) => <FlowerArt s={s} base={f.base} />} onReact={handlePropReact} />
+      ))}
+      <ReactiveProp id="pond" ariaLabel="연못" verb="bounce" material="water" noShadow
+        className="z-[4]" style={{ left: '62%', bottom: '3%', width: '14%', aspectRatio: '160 / 70' }}
+        render={(s) => <PondArt s={s} />} onReact={handlePropReact} />
+      <ReactiveProp id="muji" ariaLabel="무지" verb="bounce" secondaryVerb="wobble" material="candy"
+        className="z-[5]" style={{ left: '86%', bottom: '3%', width: '11%', aspectRatio: '220 / 200' }}
+        render={() => <MujiArt />} onReact={handlePropReact} />
+
+      {/* 몽실(아이가 칠한 색 그대로) — 무입력 시 안 가 본 곳 앞으로 날아가 안내 */}
+      <motion.button
+        type="button"
+        aria-label="몽실"
+        data-hub-mongsil="true"
+        className="absolute z-[6] bg-transparent border-0 p-0 cursor-pointer touch-manipulation"
+        style={{ width: '13%', aspectRatio: '1', WebkitTapHighlightColor: 'transparent' }}
+        animate={{ left: `${mongsilPos.left}%`, bottom: `${mongsilPos.bottom}%` }}
+        transition={{ type: 'spring', stiffness: 60, damping: 14 }}
+        onClick={() => {
+          setMongsilHopKey((k) => k + 1);
+          soundEngine.playSparkle(4);
+          playLog.tap('mongsil', 'hub');
+          narrationManager.speak(HUB_LINES.mongsilGiggle);
+        }}
+      >
+        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[60%] h-[8%] rounded-full" style={{ backgroundColor: 'rgba(91,69,88,0.15)' }} />
+        <motion.div
+          key={mongsilHopKey}
+          className="w-full h-full"
+          initial={mongsilHopKey ? { y: 0, scaleX: 1.1, scaleY: 0.88 } : false}
+          animate={reduced ? undefined : { y: [0, -18, 0], scaleX: [1, 0.96, 1], scaleY: [1, 1.05, 1] }}
+          transition={reduced ? undefined : mongsilHopKey ? { duration: 0.5 } : { duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+          style={{ transformOrigin: '50% 90%' }}
+        >
+          {mongsilArtwork ? (
+            <ColoringArtworkSvg
+              templateId={mongsilArtwork.templateId}
+              fills={mongsilArtwork.fills}
+              strokesByRegion={mongsilArtwork.strokesByRegion}
+              animated
+            />
+          ) : (
+            <MongsilArt />
+          )}
+        </motion.div>
+      </motion.button>
+
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[7]">
+        <LightingOverlay preset="morning" />
+      </div>
+
+      {/* 상단 버튼: 소리 · 부모 설정(글자 없음, 72px) */}
+      <header className="absolute z-[20] top-4 right-5 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.unlock();
+            onToggleMute();
+          }}
+          aria-label={isMuted ? 'Unmute sounds' : 'Mute sounds'}
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center active:scale-95 cursor-pointer"
+        >
+          {isMuted ? <VolumeX className="w-8 h-8" /> : <Volume2 className="w-8 h-8" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.unlock();
+            soundEngine.playTap(2);
+            onOpenParents();
+          }}
+          aria-label="Parents settings"
+          className="w-[72px] h-[72px] rounded-full bg-white/95 border-[3px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center active:scale-95 cursor-pointer"
+        >
+          <Settings className="w-8 h-8" />
+        </button>
+      </header>
+    </div>
+  );
+};
