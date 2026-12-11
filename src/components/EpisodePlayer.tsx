@@ -1525,7 +1525,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   onPointerUp={handleBlanketPointerUp}
                   whileHover={{ scale: 1.06 }}
                   whileTap={{ scale: 0.92 }}
-                  className="relative w-40 h-20 rounded-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-grab active:cursor-grabbing"
+                  className="relative z-10 w-40 h-20 rounded-[28px] bg-gradient-to-r from-[#FFD6E6] via-[#FFF0C2] to-[#D7ECFF] border-[4px] border-white toy-card-shadow flex items-center justify-center cursor-grab active:cursor-grabbing"
                 >
                   <Sparkles className="w-9 h-9 text-[#5B4558]" />
                   <FingerGuideHint visible={showHint} className="absolute -top-6 -right-4" />
@@ -1535,7 +1535,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
                   data-episode-ending-card="to-village"
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  className="flex items-center gap-5"
+                  className="relative z-10 flex items-center gap-5"
                 >
                   {/* 45번: 홈/끝 버튼 없이 '마을로' 하나만. 누르지 않아도 3초 뒤 자동으로 마을 허브로 이동 */}
                   <motion.button
