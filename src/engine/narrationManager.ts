@@ -6,6 +6,11 @@
 import { NarrationLine } from '../content/episodes/types';
 import { soundEngine } from '../utils/soundEngine';
 import { getVoiceUrl } from '../content/voiceManifest';
+import {
+  hasParentVoice,
+  loadParentVoiceBlob,
+  preloadParentVoiceIds,
+} from './parentVoiceStorage';
 
 export interface NarrationState {
   currentLine: NarrationLine | null;
@@ -44,8 +49,26 @@ class NarrationManager {
   private currentLine: NarrationLine | null = null;
   private isSpeaking = false;
   private activeAudio: HTMLAudioElement | null = null;
+  private activeObjectUrl: string | null = null;
+  private speakToken = 0;
   private fallbackTimer: number | null = null;
   private listeners = new Set<NarrationListener>();
+
+  constructor() {
+    // 앱 시작 시 부모 녹음 ID 목록만 메모리에 캐시
+    void preloadParentVoiceIds();
+  }
+
+  private revokeActiveObjectUrl() {
+    if (this.activeObjectUrl) {
+      try {
+        URL.revokeObjectURL(this.activeObjectUrl);
+      } catch {
+        // 무시
+      }
+      this.activeObjectUrl = null;
+    }
+  }
 
   public subscribe(listener: NarrationListener): () => void {
     this.listeners.add(listener);
@@ -66,6 +89,8 @@ class NarrationManager {
 
   /** 재생 중인 오디오/음성 합성을 즉시 중단 */
   public stop() {
+    this.speakToken += 1;
+
     if (this.fallbackTimer !== null) {
       window.clearTimeout(this.fallbackTimer);
       this.fallbackTimer = null;
@@ -80,6 +105,7 @@ class NarrationManager {
       }
       this.activeAudio = null;
     }
+    this.revokeActiveObjectUrl();
 
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
@@ -129,9 +155,10 @@ class NarrationManager {
     }, 1100);
   }
 
-  /** 대사 재생: audioUrl 우선 → SpeechSynthesis(한국어 여성 톤) → 캐릭터 차임 폴백 */
+  /** 대사 재생: 부모 녹음(IndexedDB) → 파일 음성(getVoiceUrl) → SpeechSynthesis → 차임 폴백 */
   public speak(line: NarrationLine) {
     this.stop();
+    const token = this.speakToken;
     this.currentLine = line;
     this.isSpeaking = true;
     this.emit();
@@ -142,7 +169,54 @@ class NarrationManager {
       return;
     }
 
-    // 1. 실제 녹음 파일(audioUrl)이 연결되어 있으면 우선 재생
+    // 1. 부모 목소리 녹음(IndexedDB) 최우선 재생
+    if (hasParentVoice(line.id)) {
+      void loadParentVoiceBlob(line.id).then((blob) => {
+        if (this.speakToken !== token) return;
+        if (!blob) {
+          this.playFileOrFallback(line, token);
+          return;
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        this.activeObjectUrl = blobUrl;
+        const audio = new Audio(blobUrl);
+        this.activeAudio = audio;
+        const cleanup = () => {
+          if (this.activeAudio === audio) {
+            this.activeAudio = null;
+            this.revokeActiveObjectUrl();
+          }
+        };
+        audio.onended = () => {
+          cleanup();
+          if (this.speakToken === token) {
+            this.isSpeaking = false;
+            this.emit();
+          }
+        };
+        audio.onerror = () => {
+          cleanup();
+          if (this.speakToken === token) {
+            this.playFileOrFallback(line, token);
+          }
+        };
+        audio.play().catch(() => {
+          cleanup();
+          if (this.speakToken === token) {
+            this.playFileOrFallback(line, token);
+          }
+        });
+      });
+      return;
+    }
+
+    this.playFileOrFallback(line, token);
+  }
+
+  private playFileOrFallback(line: NarrationLine, token: number) {
+    if (this.speakToken !== token) return;
+
+    // 2. 사전 생성 파일 음성(audioUrl / getVoiceUrl) 재생
     const resolvedAudioUrl = line.audioUrl ?? getVoiceUrl(line.id);
     if (resolvedAudioUrl) {
       const audio = new Audio(resolvedAudioUrl);

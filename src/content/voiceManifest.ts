@@ -64,6 +64,8 @@ const VOICE_IDS = new Set<string>([
   'picnic-yum',
 ]);
 
+export const VOICE_LINE_IDS: readonly string[] = Array.from(VOICE_IDS);
+
 export function getVoiceUrl(lineId: string): string | undefined {
   return VOICE_IDS.has(lineId) ? `${import.meta.env.BASE_URL}audio/voice/${lineId}.m4a` : undefined;
 }

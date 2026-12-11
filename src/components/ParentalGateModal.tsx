@@ -1,7 +1,33 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Delete, Check, ShieldCheck, Sparkles, Lock } from 'lucide-react';
+import {
+  X,
+  Delete,
+  Check,
+  ShieldCheck,
+  Sparkles,
+  Lock,
+  Mic,
+  Square,
+  Play,
+  Trash2,
+  ArrowLeft,
+} from 'lucide-react';
 import { soundEngine } from '../utils/soundEngine';
+import { narrationManager } from '../engine/narrationManager';
+import {
+  deleteParentVoice,
+  getCachedParentVoiceIds,
+  pickSupportedAudioMimeType,
+  preloadParentVoiceIds,
+  saveParentVoice,
+} from '../engine/parentVoiceStorage';
+import {
+  ALL_VOICE_CATALOG,
+  RECOMMENDED_VOICE_CATALOG,
+  VoiceCatalogEntry,
+  VoiceCategory,
+} from '../content/parentVoiceCatalog';
 
 import { PLACE_LABELS, playLog } from '../engine/playLog';
 
@@ -67,7 +93,356 @@ interface ParentalGateModalProps {
   onResetLock: () => void;
 }
 
-type ModalStage = 'gate' | 'paywall';
+const MAX_RECORD_SECONDS = 8;
+
+const VOICE_CATEGORY_TABS: Array<{ id: 'all' | VoiceCategory; label: string }> = [
+  { id: 'all', label: '전체' },
+  { id: 'bakery', label: '구름 빵집' },
+  { id: 'bath', label: '무지개 목욕탕' },
+  { id: 'picnic', label: '꽃밭 소풍' },
+  { id: 'hub', label: '마을 허브' },
+  { id: 'ep01', label: '1화 이야기' },
+];
+
+/** 부모 전용: 아빠·엄마 목소리 녹음 화면 (#68, 기기 내부 IndexedDB 전용 저장) */
+const ParentVoiceRecorderView: React.FC<{ onBack: () => void }> = ({ onBack }) => {
+  const [recordedIds, setRecordedIds] = useState<Set<string>>(
+    () => new Set(getCachedParentVoiceIds())
+  );
+  const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number>(MAX_RECORD_SECONDS);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<'all' | VoiceCategory>('all');
+
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const stopTimerRef = useRef<number | null>(null);
+  const tickTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void preloadParentVoiceIds().then((ids) => {
+      if (alive) setRecordedIds(new Set(ids));
+    });
+    return () => {
+      alive = false;
+      if (stopTimerRef.current !== null) window.clearTimeout(stopTimerRef.current);
+      if (tickTimerRef.current !== null) window.clearInterval(tickTimerRef.current);
+      try {
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop();
+        }
+      } catch {
+        // 무시
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      narrationManager.stop();
+    };
+  }, []);
+
+  const clearRecordTimers = () => {
+    if (stopTimerRef.current !== null) {
+      window.clearTimeout(stopTimerRef.current);
+      stopTimerRef.current = null;
+    }
+    if (tickTimerRef.current !== null) {
+      window.clearInterval(tickTimerRef.current);
+      tickTimerRef.current = null;
+    }
+  };
+
+  const stopRecording = () => {
+    clearRecordTimers();
+    const rec = recorderRef.current;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+      } catch {
+        // 무시
+      }
+    }
+  };
+
+  const startRecording = async (entry: VoiceCatalogEntry) => {
+    setNotice(null);
+    narrationManager.stop();
+
+    if (recordingId) {
+      stopRecording();
+      return;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function' ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setNotice('이 브라우저에서는 음성 녹음을 지원하지 않습니다. 기본 음성으로 계속 이용할 수 있어요.');
+      return;
+    }
+
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setNotice(
+        '마이크 권한이 허용되지 않았어요. 기기 설정에서 마이크 권한을 켜면 부모 목소리를 녹음할 수 있어요. 앱은 기본 음성으로 계속 동작합니다.'
+      );
+      return;
+    }
+
+    streamRef.current = stream;
+    chunksRef.current = [];
+    const mimeType = pickSupportedAudioMimeType();
+
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setNotice('녹음기를 시작할 수 없어요. 기본 음성으로 계속 이용할 수 있어요.');
+      return;
+    }
+
+    recorderRef.current = recorder;
+    setRecordingId(entry.id);
+    setSecondsLeft(MAX_RECORD_SECONDS);
+
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) {
+        chunksRef.current.push(ev.data);
+      }
+    };
+
+    recorder.onstop = () => {
+      clearRecordTimers();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      recorderRef.current = null;
+      setRecordingId(null);
+
+      const finalType = mimeType || recorder.mimeType || 'audio/webm';
+      const blob = new Blob(chunksRef.current, { type: finalType });
+      chunksRef.current = [];
+
+      if (blob.size > 0) {
+        void saveParentVoice(entry.id, blob).then((ok) => {
+          if (ok) {
+            setRecordedIds(new Set(getCachedParentVoiceIds()));
+            setNotice(`"${entry.line.text}" 부모 목소리가 기기 안에 저장되었어요.`);
+          } else {
+            setNotice('저장에 실패했어요. 다시 시도해 주세요.');
+          }
+        });
+      }
+    };
+
+    recorder.onerror = () => {
+      clearRecordTimers();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      recorderRef.current = null;
+      setRecordingId(null);
+      setNotice('녹음 중 오류가 발생했어요. 다시 시도해 주세요.');
+    };
+
+    recorder.start();
+
+    tickTimerRef.current = window.setInterval(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+
+    stopTimerRef.current = window.setTimeout(() => {
+      stopRecording();
+    }, MAX_RECORD_SECONDS * 1000);
+  };
+
+  const handlePreview = (entry: VoiceCatalogEntry) => {
+    soundEngine.unlock();
+    narrationManager.speak(entry.line);
+  };
+
+  const handleDelete = async (entry: VoiceCatalogEntry) => {
+    narrationManager.stop();
+    const ok = await deleteParentVoice(entry.id);
+    if (ok) {
+      setRecordedIds(new Set(getCachedParentVoiceIds()));
+      setNotice(`"${entry.line.text}" 녹음을 지우고 원래 음성으로 되돌렸어요.`);
+    }
+  };
+
+  const filteredCatalog =
+    categoryFilter === 'all'
+      ? ALL_VOICE_CATALOG
+      : ALL_VOICE_CATALOG.filter((e) => e.category === categoryFilter);
+
+  const renderRow = (entry: VoiceCatalogEntry, keyPrefix: string) => {
+    const isRecording = recordingId === entry.id;
+    const isRecorded = recordedIds.has(entry.id);
+    return (
+      <div
+        key={`${keyPrefix}-${entry.id}`}
+        data-voice-row={entry.id}
+        data-voice-recorded={isRecorded ? 'true' : 'false'}
+        className="rounded-xl bg-white border border-[#EADAEF] px-3 py-2.5 flex items-center justify-between gap-2"
+      >
+        <div className="min-w-0 flex-1 text-left">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F5EDF8] text-[#6B506E]">
+              {entry.categoryLabel}
+            </span>
+            <span className="text-[11px] text-[#9A849E] font-mono">{entry.id}</span>
+            {isRecorded && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#E8F8EE] text-[#2F6E45]">
+                부모 목소리
+              </span>
+            )}
+          </div>
+          <div className="mt-1 text-sm font-medium text-[#4E3D4F] break-keep">
+            {entry.line.text}
+          </div>
+        </div>
+
+        <div className="shrink-0 flex items-center gap-1.5">
+          {isRecording ? (
+            <button
+              type="button"
+              onClick={stopRecording}
+              data-voice-stop={entry.id}
+              className="h-9 px-3 rounded-full bg-[#E85D75] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>정지 {secondsLeft}s</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={recordingId !== null}
+              onClick={() => void startRecording(entry)}
+              data-voice-record={entry.id}
+              className="h-9 px-3 rounded-full bg-[#FFB52E] border-2 border-[#5B4558] text-[#5B4558] text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>녹음</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            disabled={recordingId !== null}
+            onClick={() => handlePreview(entry)}
+            data-voice-play={entry.id}
+            className="h-9 px-2.5 rounded-full bg-[#FAF4FA] border border-[#D8C5E0] text-[#5B4558] text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>들어보기</span>
+          </button>
+
+          {isRecorded && (
+            <button
+              type="button"
+              disabled={recordingId !== null}
+              onClick={() => void handleDelete(entry)}
+              data-voice-delete={entry.id}
+              className="h-9 px-2.5 rounded-full bg-white border border-[#E5C8D3] text-[#A24B68] text-xs font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>지우기</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div data-parent-voice-recorder="true" className="text-left">
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <button
+          type="button"
+          onClick={() => {
+            stopRecording();
+            narrationManager.stop();
+            onBack();
+          }}
+          className="h-10 px-3 rounded-full bg-[#FAF2FA] border border-[#E6D6EC] text-[#5B4558] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>부모 설정으로</span>
+        </button>
+        <span className="text-xs font-medium text-[#7D6582]">
+          녹음됨 {recordedIds.size} / {ALL_VOICE_CATALOG.length}줄
+        </span>
+      </div>
+
+      <h2 className="font-display text-xl font-semibold text-[#4E3D4F]">
+        부모 목소리 녹음
+      </h2>
+      <p className="mt-1 text-xs text-[#7D6582]">
+        한 줄당 최대 8초까지 녹음되며, 모든 녹음은 외부 전송 없이 이 기기 안에만 저장됩니다. 지우면 원래 음성으로 돌아갑니다.
+      </p>
+
+      {notice && (
+        <div
+          data-voice-notice="true"
+          className="mt-3 rounded-xl bg-[#FFF6E5] border border-[#F0D59E] px-3 py-2 text-xs font-medium text-[#6B4E23]"
+        >
+          {notice}
+        </div>
+      )}
+
+      {/* 추천 10줄 */}
+      <div className="mt-4">
+        <div className="text-xs font-bold text-[#A35E82] mb-2">
+          추천 10줄 (가장 자주 나오는 칭찬·인사)
+        </div>
+        <div className="space-y-2">
+          {RECOMMENDED_VOICE_CATALOG.map((entry) => renderRow(entry, 'rec'))}
+        </div>
+      </div>
+
+      {/* 전체 대사 */}
+      <div className="mt-5">
+        <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <div className="text-xs font-bold text-[#5B4558]">
+            전체 대사 ({filteredCatalog.length}줄)
+          </div>
+          <div className="flex items-center gap-1 flex-wrap">
+            {VOICE_CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCategoryFilter(tab.id)}
+                className={`h-7 px-2.5 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                  categoryFilter === tab.id
+                    ? 'bg-[#5B4558] border-[#5B4558] text-white'
+                    : 'bg-white border-[#DFCEE6] text-[#6B506E]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="space-y-2">
+          {filteredCatalog.map((entry) => renderRow(entry, 'all'))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+type ModalStage = 'gate' | 'paywall' | 'voice';
 type PlanType = 'annual' | 'monthly';
 
 function generateMathProblem(): { a: number; b: number; answer: number } {
@@ -248,7 +623,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : stage === 'paywall' ? (
               /* Step 2: Calm Subscription Paywall Mockup */
               <div className="flex flex-col">
                 <div className="flex items-center gap-2.5 text-xs font-medium text-[#9A74B8] mb-1">
@@ -435,6 +810,32 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                     </button>
                   </div>
 
+                  <div className="h-[1px] bg-[#EADAEF]" />
+
+                  {/* 68번: 부모 목소리 녹음 진입 (부모 잠금 통과 후 전용) */}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="text-left">
+                      <div className="text-sm font-semibold text-[#4E3D4F]">
+                        목소리 녹음
+                      </div>
+                      <div className="text-xs text-[#826D85]">
+                        아빠·엄마 목소리로 몽실이 대사 바꾸기 (기기 안 저장)
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-open-voice-recorder="true"
+                      onClick={() => {
+                        soundEngine.playTap(5);
+                        setStage('voice');
+                      }}
+                      className="shrink-0 min-w-16 h-10 px-3.5 rounded-full border-2 border-[#5B4558] bg-[#FFD6E8] text-[#5B4558] font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>열기</span>
+                    </button>
+                  </div>
+
                   {onOpenEp02Debug && (
                     <>
                       <div className="h-[1px] bg-[#EADAEF]" />
@@ -546,6 +947,8 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                   )}
                 </div>
               </div>
+            ) : (
+              <ParentVoiceRecorderView onBack={() => setStage('paywall')} />
             )}
           </motion.div>
         </motion.div>
