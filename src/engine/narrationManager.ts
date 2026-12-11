@@ -5,6 +5,7 @@
 
 import { NarrationLine } from '../content/episodes/types';
 import { soundEngine } from '../utils/soundEngine';
+import { getVoiceUrl } from '../content/voiceManifest';
 
 export interface NarrationState {
   currentLine: NarrationLine | null;
@@ -142,8 +143,9 @@ class NarrationManager {
     }
 
     // 1. 실제 녹음 파일(audioUrl)이 연결되어 있으면 우선 재생
-    if (line.audioUrl) {
-      const audio = new Audio(line.audioUrl);
+    const resolvedAudioUrl = line.audioUrl ?? getVoiceUrl(line.id);
+    if (resolvedAudioUrl) {
+      const audio = new Audio(resolvedAudioUrl);
       this.activeAudio = audio;
       audio.onended = () => {
         if (this.activeAudio === audio) {

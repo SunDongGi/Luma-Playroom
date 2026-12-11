@@ -30,3 +30,8 @@
 2. **비가시 워터마크(SynthID) 및 표시 의무:** Google 생성 이미지에 포함될 수 있는 SynthID 정책 및 앱스토어/키즈 카테고리 심사 시 AI 생성 자산 고지 필요 여부 확인.
 3. **프롬프트·IP 검증 기록:** 전체 생성 프롬프트는 루트 `prompts.md`에 보관되어 있으며, 외부 상표·캐릭터 IP 미포함 원칙 준수.
 4. **후속 추가 자산:** 추후 생성되는 배경(`bg_bakery_far.webp`, `bg_bakery_mid.webp` 등) 및 음성 자산(ElevenLabs 등)도 생성 시 본 대장에 동일 형식으로 행을 추가할 것.
+
+## 음성 (54번, 2026-12-11)
+- `public/audio/voice/*.m4a` 21개: **Supertonic 3**(Supertone Inc.)으로 로컬 생성. 모델 라이선스 OpenRAIL-M(상업 이용 가능, 사용 제한 조항 준수, **출처 표기 필요**). 코드 MIT.
+- 음색: 몽실=F4, 내레이터=F3. 생성 설정 speed 0.95/0.9, steps 16. 원본 대사: `docs/voice-script.md` ★ 줄.
+- 출시 전: 앱 정보/부모 화면 크레딧에 "Voice: Supertonic by Supertone" 표기, OpenRAIL-M 원문 확인.
