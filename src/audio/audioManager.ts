@@ -27,6 +27,7 @@ class AudioManager {
   private muted = false;
   private noteIndex = 0;
   private unlocked = false;
+  private audioSessionConfigured = false;
   private listenersBound = false;
   private latencyLoggingEnabled = false;
   private lastInteractionTs = 0;
@@ -137,8 +138,22 @@ class AudioManager {
 
   /**
    * iOS Safari Web Audio 하드웨어 파이프라인을 동기적으로 깨운다.
+   * iOS 16.4+/17+에서는 navigator.audioSession.type = 'playback'을 1회 설정해
+   * 물리 무음 스위치 상태에서도 웹 오디오·음성이 재생되도록 한다.
    */
   public unlock() {
+    if (!this.audioSessionConfigured && typeof navigator !== 'undefined') {
+      this.audioSessionConfigured = true;
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession) {
+        try {
+          nav.audioSession.type = 'playback';
+        } catch {
+          // 미지원 브라우저·제한 환경 무시
+        }
+      }
+    }
+
     const ctx = this.getOrCreateContext();
     if (!ctx) return;
 
