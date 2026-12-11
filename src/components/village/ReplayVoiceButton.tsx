@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { motion } from 'motion/react';
-import { Volume2 } from 'lucide-react';
+import { Ear } from 'lucide-react';
 import { narrationManager } from '../../engine/narrationManager';
 import { soundEngine } from '../../utils/soundEngine';
 
@@ -39,7 +39,7 @@ export const ReplayVoiceButton: React.FC<ReplayVoiceButtonProps> = ({
       onClick={handleClick}
       className={`absolute ${positionClassName} z-30 w-[72px] h-[72px] rounded-full bg-white border-[4px] border-[#5B4558] text-[#5B4558] toy-card-shadow flex items-center justify-center cursor-pointer`}
     >
-      <Volume2 className="w-9 h-9 stroke-[2.5]" />
+      <Ear className="w-9 h-9 stroke-[2.5]" />
     </motion.button>
   );
 };

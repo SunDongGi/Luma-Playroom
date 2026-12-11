@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Castle, Home } from 'lucide-react';
-import bgGarden from '../../assets/backgrounds/bg_garden_morning.webp';
+import bgPicnic from '../../assets/backgrounds/bg_picnic_mid.webp';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
@@ -28,9 +28,6 @@ const IDLE_HINT_MS = 6000;
 const IDLE_HELP_MS = 12000;
 const GROUND_SPOTS = [
   { x: 12, y: 76 }, { x: 22, y: 80 }, { x: 32, y: 75 }, { x: 17, y: 86 }, { x: 28, y: 87 },
-];
-const TREE_FRUIT_SPOTS = [
-  { x: 52, y: 52 }, { x: 88, y: 48 }, { x: 120, y: 60 }, { x: 70, y: 84 }, { x: 108, y: 90 }, { x: 140, y: 82 },
 ];
 
 type Phase = 'arrive' | 'demo' | 'play' | 'done';
@@ -149,7 +146,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     }
     if (phase !== 'demo') return;
     narrationManager.speak(PICNIC_LINES.demo);
-    setDemoHand({ left: '16%', top: '30%' });
+    setDemoHand({ left: '12%', top: '36%' });
     later(() => dropFruit(target), 900);
     later(() => {
       const f = groundRef.current[0];
@@ -223,7 +220,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
         if (phaseRef.current === 'play') armIdleRef.current();
       }}
     >
-      <img src={bgGarden} alt="" className="pointer-events-none absolute inset-0 w-full h-full object-cover" />
+      <img src={bgPicnic} alt="" className="pointer-events-none absolute inset-0 w-full h-full object-cover" />
 
       {/* 돗자리 */}
       <svg viewBox="0 0 1000 750" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 w-full h-full">
@@ -237,33 +234,40 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
         <path d="M420 560 L940 540 L980 700 L380 720 Z" fill="url(#picnic-check)" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
       </svg>
 
-      {/* 과일나무 */}
-      <motion.button
+      {/* 과일나무: 배경 그림(bg_picnic_mid) 왼쪽 나무 위 투명 버튼. 톡 하면 잎·반짝이가 흩날림 */}
+      <button
         type="button"
         data-picnic-tree
         aria-label="과일나무"
         disabled={!interactive}
-        key={`tree-${treeShake}`}
-        animate={treeShake > 0 ? { rotate: [0, -4, 4, -2, 0] } : hint === 'tree' ? { scale: [1, 1.03, 1] } : { rotate: 0 }}
-        transition={treeShake > 0 ? { duration: 0.5 } : { duration: 0.9, repeat: hint === 'tree' ? Infinity : 0 }}
-        style={{ transformOrigin: '50% 95%' }}
         onClick={() => { dropFruit(); playLog.tap('tree', 'picnic'); }}
-        className="absolute z-10 left-[4%] top-[14%] w-[30%] h-[56%] bg-transparent"
+        className="absolute z-10 left-0 top-[20%] w-[26%] h-[54%] bg-transparent"
       >
-        <svg viewBox="0 0 200 240" className="w-full h-full">
-          <ellipse cx="100" cy="234" rx="60" ry="6" fill={INK} opacity="0.14" />
-          <path d="M88 236 Q92 170 84 140 H116 Q108 170 112 236 Z" fill="#C99B73" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
-          <path d="M20 96 Q10 50 52 38 Q66 6 104 14 Q146 6 160 40 Q196 50 186 96 Q196 136 150 144 Q100 160 50 144 Q8 136 20 96 Z" fill="#9ED9A0" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
-          <path d="M50 70 Q70 56 92 64" fill="none" stroke="#C8F0C6" strokeWidth="8" strokeLinecap="round" />
-          {TREE_FRUIT_SPOTS.map((p, i) => (
-            <g key={i} transform={`translate(${p.x - 14} ${p.y - 14}) scale(0.7)`}>
-              <circle cx="20" cy="22" r="13" fill={FRUITS[FRUIT_COLORS[i % FRUIT_COLORS.length]].fill} stroke={INK} strokeWidth="3" />
-              <circle cx="15" cy="17" r="3.5" fill="#FFFFFF" opacity="0.6" />
-            </g>
-          ))}
-        </svg>
-        {hint === 'tree' && <FingerGuideHint visible className="absolute top-[30%] right-[10%]" />}
-      </motion.button>
+        {hint === 'tree' && (
+          <motion.div
+            className="pointer-events-none absolute inset-[8%] rounded-[45%] bg-[#FFF6C8]/40 blur-md"
+            animate={{ opacity: [0.3, 0.9, 0.3] }}
+            transition={{ duration: 1.2, repeat: Infinity }}
+          />
+        )}
+        <AnimatePresence>
+          {treeShake > 0 && (
+            <motion.div key={`burst-${treeShake}`} className="pointer-events-none absolute inset-0" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.9, delay: 0.3 }}>
+              {[[30, 30], [55, 20], [70, 40], [40, 50], [62, 58]].map(([x, y], i) => (
+                <motion.span
+                  key={i}
+                  className="absolute block w-4 h-3 rounded-full"
+                  style={{ left: `${x}%`, top: `${y}%`, background: i % 2 ? '#B8E6B0' : '#FFF3A8' }}
+                  initial={{ y: 0, x: 0, rotate: 0, scale: 0.6 }}
+                  animate={{ y: 50 + i * 8, x: (i - 2) * 14, rotate: 120 + i * 40, scale: 1 }}
+                  transition={{ duration: 0.9, ease: 'easeOut' }}
+                />
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {hint === 'tree' && <FingerGuideHint visible className="absolute top-[30%] right-[18%]" />}
+      </button>
 
       {/* 떨어진 과일 (탭하면 바구니로) */}
       <AnimatePresence>

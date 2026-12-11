@@ -787,7 +787,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
       {/* 상단 좌측: 다시 듣기 버튼 (72px, 글자 없음) */}
       <ReplayVoiceButton
-        positionClassName="left-5 top-5"
+        positionClassName="right-[188px] top-5"
         onReplay={() => {
           const target =
             guideTarget ??
