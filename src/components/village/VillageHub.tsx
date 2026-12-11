@@ -76,7 +76,8 @@ const TheaterArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
       fill="#FF7FA8"
       stroke={INK}
       strokeWidth="3"
-      animate={reduced ? undefined : { d: ['M52 96 Q70 120 64 150 L52 150 Z', 'M52 96 Q76 120 70 150 L52 150 Z', 'M52 96 Q70 120 64 150 L52 150 Z'] }}
+      animate={reduced ? undefined : { scaleX: [1, 1.4, 1] }}
+      style={{ transformOrigin: '52px 123px' }}
       transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
     />
     <motion.path
@@ -84,7 +85,8 @@ const TheaterArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
       fill="#FF7FA8"
       stroke={INK}
       strokeWidth="3"
-      animate={reduced ? undefined : { d: ['M148 96 Q130 120 136 150 L148 150 Z', 'M148 96 Q124 120 130 150 L148 150 Z', 'M148 96 Q130 120 136 150 L148 150 Z'] }}
+      animate={reduced ? undefined : { scaleX: [1, 1.4, 1] }}
+      style={{ transformOrigin: '148px 123px' }}
       transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
     />
     <motion.path
@@ -219,7 +221,7 @@ const FountainArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
         fillOpacity={0.55}
         stroke={['#FF9BB8', '#96D6F5', '#D5B5F7'][i]}
         strokeWidth="3.5"
-        animate={reduced ? undefined : { cy: [80, 10, -20], opacity: [0, 1, 0] }}
+        animate={reduced ? undefined : { y: [10, -60, -90], opacity: [0, 1, 0] }}
         transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.8, ease: 'easeOut' }}
       />
     ))}
@@ -277,12 +279,13 @@ const TreeArt: React.FC<{ s: ReactivePropState }> = ({ s }) => (
         <motion.circle
           key={`apple-${s.tapCount}`}
           cx="58"
+          cy="70"
           r="7"
           fill="#FF7F9E"
           stroke={INK}
           strokeWidth="2.5"
-          initial={{ cy: 70 }}
-          animate={{ cy: [70, 134, 124, 134] }}
+          initial={{ y: 0 }}
+          animate={{ y: [0, 64, 54, 64] }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.9, ease: 'easeIn' }}
         />
