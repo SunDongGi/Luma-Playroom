@@ -265,11 +265,32 @@ export const ColoringArtworkSvg: React.FC<ColoringArtworkSvgProps> = ({
           </g>
         )}
 
-        {/* 3. 굵고 부드러운 외곽선 (+ 에피소드 3단계 현재 색칠 파츠 하이라이트) */}
+        {/* 2.5. V2 캐릭터 입체감 층 (몸·귀·꼬리·머리 아래쪽 18% 자두색 그라데이션 음영 — pointerEvents none으로 터치 판정 불변) */}
+        {(part.groupId === 'part-body' ||
+          part.groupId === 'part-head' ||
+          part.groupId === 'part-ear-l' ||
+          part.groupId === 'part-ear-r' ||
+          part.groupId === 'part-tail') && (
+          <g clipPath={`url(#${uid}-clip-${part.id})`} pointerEvents="none" data-v2-depth-shade={part.id}>
+            {renderPartShape(part, {
+              fill: `url(#${uid}-plum-shade)`,
+              pointerEvents: 'none',
+            })}
+          </g>
+        )}
+
+        {/* 3. 굵고 부드러운 외곽선 (V2: 외곽선만 살짝 두껍게 + 에피소드 3단계 현재 색칠 파츠 하이라이트) */}
         {renderPartShape(part, {
           fill: 'none',
           stroke: INK,
-          strokeWidth: outlineWidth,
+          strokeWidth:
+            part.groupId === 'part-body' ||
+            part.groupId === 'part-head' ||
+            part.groupId === 'part-ear-l' ||
+            part.groupId === 'part-ear-r' ||
+            part.groupId === 'part-tail'
+              ? outlineWidth + 1
+              : outlineWidth,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
           pointerEvents: 'none',
@@ -320,6 +341,18 @@ export const ColoringArtworkSvg: React.FC<ColoringArtworkSvgProps> = ({
       onPointerCancel={onPointerCancel}
     >
       <defs>
+        {/* V2 캐릭터 입체감 그라데이션 (아래쪽 18% 자두색 음영 + 부드러운 볼 터치 그라데이션) */}
+        <linearGradient id={`${uid}-plum-shade`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#5B4558" stopOpacity="0" />
+          <stop offset="68%" stopColor="#5B4558" stopOpacity="0" />
+          <stop offset="100%" stopColor="#5B4558" stopOpacity="0.18" />
+        </linearGradient>
+        <radialGradient id={`${uid}-cheek-grad`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#FF8FB5" stopOpacity="0.62" />
+          <stop offset="65%" stopColor="#FF9BB8" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#FF9BB8" stopOpacity="0" />
+        </radialGradient>
+
         {/* 각 채우기 가능 영역마다 고유한 <clipPath> 부여 (매직 가드) */}
         {asset.parts.map((part) => (
           <clipPath key={part.id} id={`${uid}-clip-${part.id}`}>
@@ -387,10 +420,25 @@ export const ColoringArtworkSvg: React.FC<ColoringArtworkSvgProps> = ({
         </g>
       )}
 
-      {/* 5. 머리 파츠 그룹 (머리 위 무지개 조각 + 눈 파츠가 함께 리듬을 타며 독립 애니메이션 수행) */}
+      {/* 5. 머리 파츠 그룹 (머리 위 무지개 조각 + 눈 파츠 + V2 하이라이트·볼 그라데이션) */}
       <g id={resolveGroupId('part-head')} data-part-id="part-head">
         {headParts.map(renderRegionWithMagicGuard)}
         {headDetails.map((d, idx) => renderDetailElement(d, idx))}
+
+        {/* V2 왼쪽 위 흰색 하이라이트 1개 + 볼 터치 그라데이션 */}
+        <g pointerEvents="none" data-v2-head-highlights="true">
+          <ellipse
+            cx="248"
+            cy="148"
+            rx="24"
+            ry="11"
+            transform="rotate(-24 248 148)"
+            fill="#FFFFFF"
+            opacity="0.62"
+          />
+          <ellipse cx="228" cy="230" rx="26" ry="16" fill={`url(#${uid}-cheek-grad)`} />
+          <ellipse cx="372" cy="230" rx="26" ry="16" fill={`url(#${uid}-cheek-grad)`} />
+        </g>
 
         {/* 6. 머리 위 무지개 조각 파츠 그룹 */}
         {crestParts.length > 0 && (
@@ -422,6 +470,11 @@ export const ColoringArtworkSvg: React.FC<ColoringArtworkSvgProps> = ({
             ) : (
               <>
                 {eyeDetails.map((d, idx) => renderDetailElement(d, idx))}
+                {/* V2 눈 보조 작은 반사광 1개씩 추가 (큰 반사광 1 + 작은 반사광 1) */}
+                <g pointerEvents="none" data-v2-eye-sparkles="true">
+                  <circle cx="256" cy="212" r="2.8" fill="#FFFFFF" opacity="0.92" />
+                  <circle cx="326" cy="212" r="2.8" fill="#FFFFFF" opacity="0.92" />
+                </g>
                 {crying && (
                   <g data-crying-tears="true">
                     <path

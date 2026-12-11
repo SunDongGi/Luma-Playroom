@@ -6,34 +6,32 @@ import React from 'react';
 
 const PLUM = '#5B4558';
 
-/** 몽실 (#F9A8C9 구름 요정) */
+/** 몽실 (#F9A8C9 구름 요정 + V2 입체감 레이어) */
 export const MongsilArt: React.FC<{ sleeping?: boolean; className?: string }> = ({
   sleeping = false,
   className = 'w-full h-full',
 }) => (
-  <svg viewBox="0 0 220 200" className={className}>
-    <path
-      d="M52 90 C30 82 18 96 24 114 C20 128 32 140 50 134 Z"
-      fill="#F9A8C9"
-      stroke={PLUM}
-      strokeWidth="6"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M168 90 C190 82 202 96 196 114 C200 128 188 140 170 134 Z"
-      fill="#F9A8C9"
-      stroke={PLUM}
-      strokeWidth="6"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M64 134 C54 148 58 176 80 180 C94 186 126 186 140 180 C162 176 166 148 156 134 Z"
-      fill="#FFF5FA"
-      stroke={PLUM}
-      strokeWidth="6"
-      strokeLinejoin="round"
-    />
-    <circle cx="110" cy="96" r="52" fill="#FFFDFD" stroke={PLUM} strokeWidth="6" />
+  <svg viewBox="0 0 220 200" className={className} data-v2-depth="mongsil">
+    <defs>
+      <linearGradient id="ep02-plum-shade-m" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="70%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="100%" stopColor="#5B4558" stopOpacity="0.18" />
+      </linearGradient>
+      <radialGradient id="ep02-cheek-m" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#FF8FB5" stopOpacity="0.72" />
+        <stop offset="100%" stopColor="#FF9BB8" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <path d="M52 90 C30 82 18 96 24 114 C20 128 32 140 50 134 Z" fill="#F9A8C9" stroke={PLUM} strokeWidth="6.5" strokeLinejoin="round" />
+    <path d="M52 90 C30 82 18 96 24 114 C20 128 32 140 50 134 Z" fill="url(#ep02-plum-shade-m)" />
+    <path d="M168 90 C190 82 202 96 196 114 C200 128 188 140 170 134 Z" fill="#F9A8C9" stroke={PLUM} strokeWidth="6.5" strokeLinejoin="round" />
+    <path d="M168 90 C190 82 202 96 196 114 C200 128 188 140 170 134 Z" fill="url(#ep02-plum-shade-m)" />
+    <path d="M64 134 C54 148 58 176 80 180 C94 186 126 186 140 180 C162 176 166 148 156 134 Z" fill="#FFF5FA" stroke={PLUM} strokeWidth="6.5" strokeLinejoin="round" />
+    <path d="M64 134 C54 148 58 176 80 180 C94 186 126 186 140 180 C162 176 166 148 156 134 Z" fill="url(#ep02-plum-shade-m)" />
+    <circle cx="110" cy="96" r="52" fill="#FFFDFD" stroke={PLUM} strokeWidth="6.5" />
+    <circle cx="110" cy="96" r="50" fill="url(#ep02-plum-shade-m)" />
+    <ellipse cx="86" cy="68" rx="14" ry="7" transform="rotate(-24 86 68)" fill="#FFFFFF" opacity="0.72" />
     <path d="M84 48 A26 26 0 0 1 136 48 Z" fill="#F9A8C9" stroke={PLUM} strokeWidth="5" />
     {sleeping ? (
       <>
@@ -44,49 +42,98 @@ export const MongsilArt: React.FC<{ sleeping?: boolean; className?: string }> = 
       <>
         <circle cx="92" cy="96" r="7" fill={PLUM} />
         <circle cx="128" cy="96" r="7" fill={PLUM} />
-        <circle cx="94" cy="93" r="2.5" fill="#FFFFFF" />
-        <circle cx="130" cy="93" r="2.5" fill="#FFFFFF" />
+        <circle cx="94.5" cy="93" r="2.7" fill="#FFFFFF" />
+        <circle cx="89.5" cy="99" r="1.4" fill="#FFFFFF" />
+        <circle cx="130.5" cy="93" r="2.7" fill="#FFFFFF" />
+        <circle cx="125.5" cy="99" r="1.4" fill="#FFFFFF" />
       </>
     )}
-    <ellipse cx="78" cy="108" rx="7" ry="4.5" fill="#F9A8C9" opacity="0.8" />
-    <ellipse cx="142" cy="108" rx="7" ry="4.5" fill="#F9A8C9" opacity="0.8" />
+    <ellipse cx="78" cy="108" rx="11" ry="7" fill="url(#ep02-cheek-m)" />
+    <ellipse cx="142" cy="108" rx="11" ry="7" fill="url(#ep02-cheek-m)" />
     <path d="M103 110 Q110 118 117 110" fill="none" stroke={PLUM} strokeWidth="4.5" strokeLinecap="round" />
   </svg>
 );
 
-/** 무지 임시 실루엣 (#7FD8C3 뿔 + 삼각 갈기 아기 유니콘) */
+/** 무지 (#7FD8C3 뿔 + 삼각 갈기 아기 유니콘 + V2 입체감 레이어) */
 export const MujiArt: React.FC<{ className?: string }> = ({ className = 'w-full h-full' }) => (
-  <svg viewBox="0 0 220 200" className={className} data-art="muji-silhouette">
+  <svg viewBox="0 0 220 200" className={className} data-art="muji-silhouette" data-v2-depth="muji">
+    <defs>
+      <linearGradient id="ep02-plum-shade-u" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="70%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="100%" stopColor="#5B4558" stopOpacity="0.18" />
+      </linearGradient>
+      <radialGradient id="ep02-cheek-u" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#FF9BB8" stopOpacity="0.65" />
+        <stop offset="100%" stopColor="#FF9BB8" stopOpacity="0" />
+      </radialGradient>
+    </defs>
     {/* 뿔 */}
-    <path d="M110 18 L124 62 L96 62 Z" fill="#FFB52E" stroke={PLUM} strokeWidth="6" strokeLinejoin="round" />
+    <path d="M110 18 L124 62 L96 62 Z" fill="#FFB52E" stroke={PLUM} strokeWidth="6.5" strokeLinejoin="round" />
     {/* 삼각 갈기 3조각 */}
     <path d="M62 66 L88 54 L80 86 Z" fill="#7FD8C3" stroke={PLUM} strokeWidth="5.5" strokeLinejoin="round" />
     <path d="M46 96 L76 88 L68 118 Z" fill="#7FD8C3" stroke={PLUM} strokeWidth="5.5" strokeLinejoin="round" />
     <path d="M52 126 L80 120 L74 146 Z" fill="#7FD8C3" stroke={PLUM} strokeWidth="5.5" strokeLinejoin="round" />
-    {/* 둥근 몸과 머리 */}
-    <rect x="64" y="114" width="96" height="62" rx="28" fill="#E8FAF5" stroke={PLUM} strokeWidth="6" />
-    <circle cx="114" cy="92" r="42" fill="#7FD8C3" stroke={PLUM} strokeWidth="6" />
-    <circle cx="102" cy="90" r="6" fill={PLUM} />
-    <circle cx="130" cy="90" r="6" fill={PLUM} />
+    {/* 둥근 몸과 머리 + 아래쪽 자두색 음영 + 왼쪽 위 하이라이트 */}
+    <rect x="64" y="114" width="96" height="62" rx="28" fill="#E8FAF5" stroke={PLUM} strokeWidth="6.5" />
+    <rect x="64" y="114" width="96" height="62" rx="28" fill="url(#ep02-plum-shade-u)" />
+    <circle cx="114" cy="92" r="42" fill="#7FD8C3" stroke={PLUM} strokeWidth="6.5" />
+    <circle cx="114" cy="92" r="40" fill="url(#ep02-plum-shade-u)" />
+    <ellipse cx="96" cy="68" rx="12" ry="6" transform="rotate(-24 96 68)" fill="#FFFFFF" opacity="0.68" />
+    {/* 눈 + 대/소 반사광 2개 */}
+    <circle cx="102" cy="90" r="6.2" fill={PLUM} />
+    <circle cx="130" cy="90" r="6.2" fill={PLUM} />
+    <circle cx="104" cy="87.5" r="2.3" fill="#FFFFFF" />
+    <circle cx="100" cy="92.5" r="1.2" fill="#FFFFFF" />
+    <circle cx="132" cy="87.5" r="2.3" fill="#FFFFFF" />
+    <circle cx="128" cy="92.5" r="1.2" fill="#FFFFFF" />
+    {/* 볼 터치 그라데이션 */}
+    <ellipse cx="90" cy="100" rx="9" ry="5.5" fill="url(#ep02-cheek-u)" />
+    <ellipse cx="142" cy="100" rx="9" ry="5.5" fill="url(#ep02-cheek-u)" />
     <path d="M110 104 Q116 111 122 104" fill="none" stroke={PLUM} strokeWidth="4.5" strokeLinecap="round" />
   </svg>
 );
 
-/** 둥실 임시 실루엣 (#8CCBF2 납작한 구름형) */
+/** 둥실 (#8CCBF2 납작한 구름형 + V2 입체감 레이어) */
 export const DungsilArt: React.FC<{ raining?: boolean; className?: string }> = ({
   raining = false,
   className = 'w-full h-full',
 }) => (
-  <svg viewBox="0 0 240 160" className={className} data-art="dungsil-silhouette">
+  <svg viewBox="0 0 240 160" className={className} data-art="dungsil-silhouette" data-v2-depth="dungsil">
+    <defs>
+      <linearGradient id="ep02-plum-shade-d" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="68%" stopColor="#5B4558" stopOpacity="0" />
+        <stop offset="100%" stopColor="#5B4558" stopOpacity="0.18" />
+      </linearGradient>
+      <radialGradient id="ep02-cheek-d" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#FF9BB8" stopOpacity="0.65" />
+        <stop offset="100%" stopColor="#FF9BB8" stopOpacity="0" />
+      </radialGradient>
+    </defs>
     <path
       d="M46 106 C24 106 14 90 22 74 C28 60 44 54 60 60 C72 38 106 34 128 50 C148 38 182 44 192 64 C212 64 224 78 220 94 C216 104 204 106 190 106 Z"
       fill="#8CCBF2"
       stroke={PLUM}
-      strokeWidth="6"
+      strokeWidth="6.5"
       strokeLinejoin="round"
     />
-    <circle cx="98" cy="80" r="6" fill={PLUM} />
-    <circle cx="142" cy="80" r="6" fill={PLUM} />
+    <path
+      d="M46 106 C24 106 14 90 22 74 C28 60 44 54 60 60 C72 38 106 34 128 50 C148 38 182 44 192 64 C212 64 224 78 220 94 C216 104 204 106 190 106 Z"
+      fill="url(#ep02-plum-shade-d)"
+    />
+    {/* 왼쪽 위 흰색 하이라이트 */}
+    <ellipse cx="92" cy="54" rx="16" ry="7" transform="rotate(-14 92 54)" fill="#FFFFFF" opacity="0.68" />
+    {/* 눈 + 대/소 반사광 2개 */}
+    <circle cx="98" cy="80" r="6.2" fill={PLUM} />
+    <circle cx="142" cy="80" r="6.2" fill={PLUM} />
+    <circle cx="100" cy="77.5" r="2.3" fill="#FFFFFF" />
+    <circle cx="96" cy="82.5" r="1.2" fill="#FFFFFF" />
+    <circle cx="144" cy="77.5" r="2.3" fill="#FFFFFF" />
+    <circle cx="140" cy="82.5" r="1.2" fill="#FFFFFF" />
+    {/* 볼 터치 그라데이션 */}
+    <ellipse cx="82" cy="89" rx="10" ry="6" fill="url(#ep02-cheek-d)" />
+    <ellipse cx="158" cy="89" rx="10" ry="6" fill="url(#ep02-cheek-d)" />
     <path d="M112 90 Q120 97 128 90" fill="none" stroke={PLUM} strokeWidth="4.5" strokeLinecap="round" />
     {raining && (
       <g fill="#8CCBF2" stroke={PLUM} strokeWidth="3.5">
