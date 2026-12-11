@@ -107,6 +107,7 @@ export const PLACE_LABELS: Record<string, string> = {
   episode: '이야기 극장(1화)',
   bakery: '구름 빵집',
   bath: '무지개 목욕탕',
+  picnic: '꽃밭 소풍',
   coloring: '화가의 집(색칠)',
   puzzle: '장난감 가게(퍼즐)',
   bubbles: '방울 분수(버블)',

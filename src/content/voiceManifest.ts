@@ -46,9 +46,22 @@ const VOICE_IDS = new Set<string>([
   'hub-guide-bubbles',
   'hub-guide-coloring',
   'hub-guide-episode',
+  'hub-guide-picnic',
   'hub-guide-puzzle',
   'hub-guide-stickers',
   'hub-mongsil-giggle',
+  'picnic-arrive',
+  'picnic-basket',
+  'picnic-demo',
+  'picnic-done',
+  'picnic-match',
+  'picnic-request-purple',
+  'picnic-request-red',
+  'picnic-request-yellow',
+  'picnic-to-village',
+  'picnic-together',
+  'picnic-your-turn',
+  'picnic-yum',
 ]);
 
 export function getVoiceUrl(lineId: string): string | undefined {
