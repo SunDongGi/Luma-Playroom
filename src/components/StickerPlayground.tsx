@@ -3,7 +3,7 @@
 // - 무료 상태에서도 요정 2명 입주 + 기본 스티커 5종을 별가루 없이 즉시 꾸밀 수 있으며,
 //   모든 배치 상태는 localStorage에 자동 저장된다.
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Home, Camera, RotateCcw, Sparkles, PaintBucket, Puzzle } from 'lucide-react';
 import {
@@ -18,10 +18,13 @@ import {
   isStickerUnlocked,
 } from '../config/entitlements';
 import {
+  ExhibitionPuzzlePieceId,
   VILLAGE_SLOTS_PER_HILL,
   VillageExhibitionItem,
+  loadMediaFromIndexedDb,
   loadVillageItemsState,
 } from '../engine/villageStorage';
+import { AnimalPuzzleArt } from './AnimalPuzzleArt';
 import {
   ColoringArtworkSvg,
   renderDetailElement,
@@ -126,6 +129,89 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
   const [dancingSlot, setDancingSlot] = useState<number | null>(null);
   const [confettiBurst, setConfettiBurst] = useState<number>(0);
   const [exhibitionItems] = useState<VillageExhibitionItem[]>(() => loadVillageItemsState().items);
+  // R1-8: 전시 칸별 IndexedDB에 저장된 실제 색칠 작품 데이터 캐시
+  const [exhibitionArtworks, setExhibitionArtworks] = useState<Record<string, ColoredArtworkData>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const coloringItems = exhibitionItems.filter((it) => it.source === 'coloring' && it.mediaKey);
+    if (coloringItems.length === 0) return;
+
+    Promise.all(
+      coloringItems.map(async (it) => {
+        const raw = await loadMediaFromIndexedDb(it.mediaKey);
+        if (!raw) return null;
+        try {
+          const parsed = JSON.parse(raw) as ColoredArtworkData;
+          if (parsed && typeof parsed.templateId === 'string' && parsed.fills) {
+            return [it.id, parsed] as const;
+          }
+        } catch {
+          // 손상된 페이로드는 폴백 렌더링으로 안전하게 처리
+        }
+        return null;
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: Record<string, ColoredArtworkData> = {};
+      for (const entry of entries) {
+        if (entry) next[entry[0]] = entry[1];
+      }
+      if (Object.keys(next).length > 0) {
+        setExhibitionArtworks(next);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [exhibitionItems]);
+
+  /** R1-8: 전시 항목에서 실제 색칠 작품(ColoredArtworkData) 복원 (IndexedDB → 마을 입주작 → 기본 도안 순 폴백) */
+  const resolveExhibitionArtwork = (item: VillageExhibitionItem): ColoredArtworkData | null => {
+    const fromIdb = exhibitionArtworks[item.id];
+    if (fromIdb) return fromIdb;
+
+    const candidateTemplateId = item.templateId || item.title;
+    const matchedVillageFairy = Object.values(villageFairies).find(
+      (art) => art.templateId === candidateTemplateId
+    );
+    if (matchedVillageFairy) return matchedVillageFairy;
+
+    const asset = getAssetById('coloring', candidateTemplateId);
+    if (asset) {
+      const fills: Record<string, string> = { ...(asset.svgData.previewFills ?? {}) };
+      if (item.accentColor) {
+        fills['part-body'] = item.accentColor;
+      }
+      return {
+        version: 2,
+        artworkId: item.id,
+        templateId: asset.id,
+        fills,
+        strokesByRegion: {},
+        updatedAt: Date.now(),
+      };
+    }
+
+    const firstFairy = Object.values(villageFairies)[0];
+    return firstFairy ?? null;
+  };
+
+  /** R1-8: 전시 항목에서 맞춘 퍼즐 조각 ID 복원 */
+  const resolveExhibitionPuzzlePiece = (item: VillageExhibitionItem): ExhibitionPuzzlePieceId => {
+    if (
+      item.puzzlePiece === 'baby-unicorn' ||
+      item.puzzlePiece === 'cloud-fairy' ||
+      item.puzzlePiece === 'rainbow-cloud'
+    ) {
+      return item.puzzlePiece;
+    }
+    if (item.title === 'cloud-fairy' || item.title === 'rainbow-cloud') {
+      return item.title;
+    }
+    return 'baby-unicorn';
+  };
   const [zoomedItem, setZoomedItem] = useState<VillageExhibitionItem | null>(null);
   const [hintUnlockTarget, setHintUnlockTarget] = useState<'coloring' | 'puzzle' | null>(null);
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -448,15 +534,37 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
                 }`}
               >
                 {item ? (
-                  /* R1-8: 전시 칸에 결과물 작은 그림 표시 */
+                  /* R1-8: 전시 칸에 실제로 칠한 그림 또는 맞춘 퍼즐 썸네일 표시 */
                   <span
-                    className="w-10 h-10 rounded-full border-2 border-[#5B4558] flex items-center justify-center overflow-hidden"
-                    style={{ backgroundColor: item.accentColor }}
+                    data-exhibition-thumb={item.source}
+                    className="w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-[#5B4558] flex items-center justify-center overflow-hidden p-0.5 bg-[#FFFDF9]"
                   >
                     {item.source === 'coloring' ? (
-                      <PaintBucket className="w-5 h-5 text-[#5B4558]" />
+                      (() => {
+                        const artwork = resolveExhibitionArtwork(item);
+                        return artwork ? (
+                          <div className="w-full h-full pointer-events-none">
+                            <ColoringArtworkSvg
+                              templateId={artwork.templateId}
+                              fills={artwork.fills}
+                              strokesByRegion={artwork.strokesByRegion}
+                              animated={false}
+                            />
+                          </div>
+                        ) : (
+                          <span
+                            className="w-full h-full rounded-full"
+                            style={{ backgroundColor: item.accentColor }}
+                          />
+                        );
+                      })()
                     ) : (
-                      <Puzzle className="w-5 h-5 text-[#5B4558]" />
+                      <div className="w-full h-full pointer-events-none">
+                        <AnimalPuzzleArt
+                          piece={resolveExhibitionPuzzlePiece(item)}
+                          mode="colored"
+                        />
+                      </div>
                     )}
                   </span>
                 ) : (
@@ -554,13 +662,35 @@ export const StickerPlayground: React.FC<StickerPlaygroundProps> = ({
               className="w-56 h-56 rounded-[36px] bg-white border-[4px] border-[#5B4558] toy-card-shadow flex flex-col items-center justify-center gap-3 p-5"
             >
               <div
-                className="w-28 h-28 rounded-full border-[3px] border-[#5B4558] flex items-center justify-center"
-                style={{ backgroundColor: zoomedItem.accentColor }}
+                data-exhibition-zoom-art={zoomedItem.source}
+                className="w-36 h-36 rounded-[28px] border-[3px] border-[#5B4558] bg-[#FFFDF9] flex items-center justify-center overflow-hidden p-2"
               >
                 {zoomedItem.source === 'coloring' ? (
-                  <PaintBucket className="w-12 h-12 text-[#5B4558]" />
+                  (() => {
+                    const artwork = resolveExhibitionArtwork(zoomedItem);
+                    return artwork ? (
+                      <div className="w-full h-full pointer-events-none">
+                        <ColoringArtworkSvg
+                          templateId={artwork.templateId}
+                          fills={artwork.fills}
+                          strokesByRegion={artwork.strokesByRegion}
+                          animated={true}
+                        />
+                      </div>
+                    ) : (
+                      <span
+                        className="w-24 h-24 rounded-full"
+                        style={{ backgroundColor: zoomedItem.accentColor }}
+                      />
+                    );
+                  })()
                 ) : (
-                  <Puzzle className="w-12 h-12 text-[#5B4558]" />
+                  <div className="w-full h-full pointer-events-none">
+                    <AnimalPuzzleArt
+                      piece={resolveExhibitionPuzzlePiece(zoomedItem)}
+                      mode="colored"
+                    />
+                  </div>
                 )}
               </div>
               <Sparkles className="w-8 h-8 text-[#5B4558] fill-[#FFB52E] animate-soft-twinkle" />

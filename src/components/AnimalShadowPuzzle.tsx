@@ -86,6 +86,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
   });
   const particleIdRef = useRef<number>(0);
   const rewardedThisRoundRef = useRef<boolean>(false);
+  const lastPlacedPieceRef = useRef<PuzzlePieceId>('baby-unicorn');
 
   const placedCount = activePieces.filter((p) => placed[p]).length;
   const allPlaced = placedCount === activePieces.length;
@@ -112,7 +113,8 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
         onEarnStardust(ENTITLEMENTS_CONFIG.PUZZLE_COMPLETE_STARDUST_REWARD);
         addVillageExhibitionItem({
           source: 'puzzle',
-          title: 'puzzle-complete',
+          title: lastPlacedPieceRef.current,
+          puzzlePiece: lastPlacedPieceRef.current,
           accentColor: '#8CCBF2',
         });
       }, 260);
@@ -236,6 +238,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
 
     if (dist <= snapRadius || drag.nearTarget) {
       const newCount = placedCount + 1;
+      lastPlacedPieceRef.current = drag.piece;
       setPlaced((prev) => ({ ...prev, [drag.piece]: true }));
       soundEngine.playHarpGlissando(newCount);
       spawnLocalHeartsAndStars(targetCx, targetCy);
@@ -280,7 +283,7 @@ export const AnimalShadowPuzzle: React.FC<AnimalShadowPuzzleProps> = ({
             transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 w-24 h-24 rounded-full bg-[#8CCBF2] border-[3px] border-[#5B4558] toy-card-shadow p-2"
           >
-            <AnimalPuzzleArt piece="baby-unicorn" mode="colored" />
+            <AnimalPuzzleArt piece={lastPlacedPieceRef.current} mode="colored" />
           </motion.div>
         )}
       </AnimatePresence>

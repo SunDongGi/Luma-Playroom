@@ -8,11 +8,17 @@ export const VILLAGE_SLOTS_PER_HILL = 8;
 export const VILLAGE_MAX_HILLS = 4;
 export const VILLAGE_MAX_SLOTS = VILLAGE_SLOTS_PER_HILL * VILLAGE_MAX_HILLS; // 32
 
+export type ExhibitionPuzzlePieceId = 'baby-unicorn' | 'cloud-fairy' | 'rainbow-cloud';
+
 export interface VillageExhibitionItem {
   id: string;
   source: 'coloring' | 'puzzle';
   title: string;
   accentColor: string;
+  /** 색칠 작품 원본 템플릿 ID (구버전 데이터 하위 호환을 위해 선택 필드) */
+  templateId?: string;
+  /** 맞춘 퍼즐 대표 조각 ID (구버전 데이터 하위 호환을 위해 선택 필드) */
+  puzzlePiece?: ExhibitionPuzzlePieceId;
   /** IndexedDB 미디어 키 (localStorage에는 경로/키만 저장) */
   mediaKey: string;
   createdAt: string;
@@ -65,6 +71,43 @@ export async function saveMediaToIndexedDb(key: string, payload: string): Promis
       req.onerror = () => resolve(false);
     } catch {
       resolve(false);
+    }
+  });
+}
+
+/** IndexedDB에서 썸네일/원본 데이터 로드 (실패·미존재 시 null 반환) */
+export async function loadMediaFromIndexedDb(key: string): Promise<string | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const getReq = tx.objectStore(IDB_STORE).get(key);
+          getReq.onsuccess = () => {
+            const val = typeof getReq.result === 'string' ? getReq.result : null;
+            db.close();
+            resolve(val);
+          };
+          getReq.onerror = () => {
+            db.close();
+            resolve(null);
+          };
+        } catch {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
     }
   });
 }

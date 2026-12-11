@@ -748,11 +748,15 @@ export const MagicColoringBook: React.FC<MagicColoringBookProps> = ({
       artworkId: `${currentArtwork.templateId}-${Date.now()}`,
       updatedAt: Date.now(),
     };
-    addVillageExhibitionItem({
-      source: 'coloring',
-      title: currentArtwork.templateId,
-      accentColor: '#F9A8C9',
-    });
+    addVillageExhibitionItem(
+      {
+        source: 'coloring',
+        title: snapshot.templateId,
+        templateId: snapshot.templateId,
+        accentColor: snapshot.fills['part-body'] || '#F9A8C9',
+      },
+      JSON.stringify(snapshot)
+    );
     window.setTimeout(() => {
       setIsFlyingToVillage(false);
       onSendToVillage(snapshot);
