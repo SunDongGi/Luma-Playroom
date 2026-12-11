@@ -131,7 +131,7 @@ export const EPISODE_01: EpisodeDefinition = {
     spots: [
       { id: 'cloud', x: 22, y: 28, shape: 'cloud' },
       { id: 'flower', x: 52, y: 54, shape: 'flower' },
-      { id: 'lake', x: 78, y: 42, shape: 'lake' },
+      { id: 'lake', x: 74, y: 70, shape: 'lake' },
     ],
   },
   // 3단계 색칠 파츠 순서: 몸 → 구름 귀 → 장식 (날개 파츠 사용 금지)
@@ -140,7 +140,7 @@ export const EPISODE_01: EpisodeDefinition = {
       order: 1,
       partKey: 'body',
       regionIds: ['body', 'head'],
-      defaultFillHex: '#FFF1F6',
+      defaultFillHex: '#FFB3CF',
       promptLine: {
         id: 'ep01-color-part-body',
         speaker: 'fairy',
