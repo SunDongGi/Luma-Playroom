@@ -185,6 +185,7 @@ export interface PlaySessionSummary {
 
 export const PLACE_LABELS: Record<string, string> = {
   hub: '마을',
+  theater: '이야기 극장',
   episode: '이야기 극장(1화)',
   bakery: '구름 빵집',
   bath: '무지개 목욕탕',

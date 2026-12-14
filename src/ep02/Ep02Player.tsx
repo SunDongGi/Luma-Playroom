@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Home, Lock, Sparkles, Star, Sun } from 'lucide-react';
+import { Home, Sparkles, Star, Sun } from 'lucide-react';
 import { FingerGuideHint } from '../components/FingerGuideHint';
 import { ConfettiStars } from '../components/ConfettiStars';
 import { soundEngine } from '../utils/soundEngine';
@@ -180,8 +180,18 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
 
   if (!data) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#FDF6F9] text-[#5B4558]">
-        ep02 데이터를 불러올 수 없습니다.
+      <div className="w-full h-full flex items-center justify-center bg-[#FDF6F9]">
+        <button
+          type="button"
+          aria-label="돌아가기"
+          onClick={() => {
+            soundEngine.playTap(2);
+            onExit();
+          }}
+          className="w-[96px] h-[96px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558] cursor-pointer"
+        >
+          <Home className="w-11 h-11 stroke-[2.5]" />
+        </button>
       </div>
     );
   }
@@ -379,14 +389,6 @@ export const Ep02Player: React.FC<Ep02PlayerProps> = ({
               </div>
 
               <div className="flex items-center gap-5">
-                <div
-                  data-ep02-lock-badge="true"
-                  aria-label="잠금"
-                  className="w-[72px] h-[72px] rounded-full bg-[#FFB52E] border-[3px] border-[#5B4558] toy-btn-shadow flex items-center justify-center text-[#5B4558]"
-                >
-                  <Lock className="w-9 h-9 stroke-[2.5]" />
-                </div>
-
                 <button
                   type="button"
                   data-ep02-action="preview-exit"

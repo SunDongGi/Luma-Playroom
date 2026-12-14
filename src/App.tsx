@@ -28,6 +28,8 @@ import { soundEngine } from './utils/soundEngine';
 import { BakeryPlace } from './components/village/BakeryPlace';
 import { BathPlace } from './components/village/BathPlace';
 import { PicnicPlace } from './components/village/PicnicPlace';
+import { StoryTheater } from './components/village/StoryTheater';
+import { EPISODES } from './content/episodes';
 
 const UNLOCK_STORAGE_KEY = 'luma_playroom_demo_unlocked';
 const VILLAGE_FAIRIES_KEY = 'luma_playroom_village_fairies_v2';
@@ -36,7 +38,7 @@ const STARDUST_STORAGE_KEY = 'luma_playroom_stardust_v2';
 
 export default function App() {
   // 47번: 앱 첫 화면은 마을 허브. 기존 카드 홈('home')은 부모 화면에서만 들어감
-  const [screen, setScreen] = useState<GameScreen | 'hub' | 'bakery' | 'bath' | 'picnic' | 'ep02-debug' | 'quality-demo'>('hub');
+  const [screen, setScreen] = useState<GameScreen | 'hub' | 'theater' | 'bakery' | 'bath' | 'picnic' | 'ep02-debug' | 'quality-demo'>('hub');
   const [activeColoringTemplateId, setActiveColoringTemplateId] =
     useState<ColoringTemplateId>('cloud-fairy-red');
 
@@ -279,7 +281,16 @@ export default function App() {
               isMuted={isMuted}
               onToggleMute={handleToggleMute}
               onOpenParents={() => setParentsModalOpen(true)}
-              onEnterPlace={(place) => (place === 'bakery' || place === 'bath' || place === 'picnic' ? setScreen(place) : handleSelectGame(place))}
+              onEnterPlace={(place) => {
+                if (place === 'bakery' || place === 'bath' || place === 'picnic') {
+                  setScreen(place);
+                } else if (place === 'episode') {
+                  // 85번: 이야기 극장(새 편 1개 + 본 편 언제든 다시 보기, 하루 한 편 잠금 금지)
+                  setScreen('theater');
+                } else {
+                  handleSelectGame(place);
+                }
+              }}
               mongsilArtwork={episodeEngine.state.fairyColorings['ep01']}
             />
           </motion.div>
@@ -342,6 +353,28 @@ export default function App() {
               onToggleMute={handleToggleMute}
               onSelectGame={handleSelectGame}
               onOpenParents={() => setParentsModalOpen(true)}
+            />
+          </motion.div>
+        )}
+
+        {screen === 'theater' && (
+          <motion.div
+            key="theater"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            transition={{ duration: 0.24 }}
+            className="w-full h-full"
+          >
+            <StoryTheater
+              episodes={EPISODES}
+              completedEpisodeIds={episodeEngine.state.completedEpisodeIds}
+              fairyColorings={episodeEngine.state.fairyColorings}
+              onSelectEpisode={(episodeId, replay) => {
+                episodeEngine.startEpisode(episodeId, replay);
+                setScreen('episode');
+              }}
+              onGoHome={() => setScreen('hub')}
             />
           </motion.div>
         )}

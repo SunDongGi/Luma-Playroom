@@ -250,7 +250,8 @@ export function useEpisodeEngine() {
   const rounds = getEpisodeRounds(currentEpisode.id);
   const currentRoundConfig = getRoundConfigForStep(currentEpisode.id, state.currentStep);
   const stepIndex = EPISODE_STEPS.indexOf(state.currentStep);
-  const dailyLimitReached = isDailyLimitReachedToday(state);
+  // 85번: 이야기 극장에서 하루 한 편 잠금을 쓰지 않는다 (언제든 새 편·다시 보기 가능)
+  const dailyLimitReached = false;
   const hasInProgressRounds =
     state.completedRounds.length > 0 && state.completedRounds.length < rounds.length;
 
