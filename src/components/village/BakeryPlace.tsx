@@ -288,14 +288,24 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       }, IDLE_HINT_MS),
       window.setTimeout(() => {
         const s = stateRef.current;
-        if (!requestShown) return;
+        // 79번: 부탁 나오기 전에도 12초 무입력 시 몽실이 반죽/오븐을 같이 눌러 다음 단계로
         narrationManager.enqueue(BAKERY_LINES.together, 200);
-        if (s.tray.length > 0) giveBread(s.tray[0].key, true);
-        else bake(true);
+        if (!requestShown) {
+          if (s.doughToppings.length === 0) {
+            addTopping('strawberry', true);
+            setHintTarget('oven');
+          } else {
+            bake(true);
+          }
+        } else if (s.tray.length > 0) {
+          giveBread(s.tray[0].key, true);
+        } else {
+          bake(true);
+        }
         armIdleRef.current();
       }, IDLE_HELP_MS),
     );
-  }, [requestShown, giveBread, bake]);
+  }, [requestShown, addTopping, giveBread, bake]);
   const armIdleRef = useRef(armIdle);
   armIdleRef.current = armIdle;
 

@@ -226,11 +226,17 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
         setHint(groundRef.current.some((f) => f.color === target) ? 'fruit' : 'tree');
       }, IDLE_HINT_MS),
       window.setTimeout(() => {
-        if (!requestShown) return;
+        // 79번: 부탁 나오기 전에도 12초 무입력 시 몽실이 나무/바구니를 같이 눌러 다음 단계로
         narrationManager.enqueue(PICNIC_LINES.together, 200);
-        const m = groundRef.current.find((f) => f.color === target);
-        if (m) putInBasket(m.key, true);
-        else dropFruit(target);
+        if (!requestShown) {
+          const anyFruit = groundRef.current[0];
+          if (anyFruit) putInBasket(anyFruit.key, true);
+          else dropFruit(target);
+        } else {
+          const m = groundRef.current.find((f) => f.color === target);
+          if (m) putInBasket(m.key, true);
+          else dropFruit(target);
+        }
         armIdleRef.current();
       }, IDLE_HELP_MS),
     );

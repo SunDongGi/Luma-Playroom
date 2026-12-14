@@ -537,6 +537,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [visited, setVisited] = useState<HubPlaceId[]>(() => readVisited());
   const [openingId, setOpeningId] = useState<HubPlaceId | null>(null);
   const [guideTarget, setGuideTarget] = useState<HubPlaceId | null>(null);
+  const [guideHelpActive, setGuideHelpActive] = useState(false);
   const [showRainbow, setShowRainbow] = useState(false);
   const [raining, setRaining] = useState(false);
   const [mongsilHopKey, setMongsilHopKey] = useState(0);
@@ -549,6 +550,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [shakeBuildingId, setShakeBuildingId] = useState<string | null>(null);
   const [reduced, setReduced] = useState(false);
   const idleTimerRef = useRef<number>(0);
+  const helpTimerRef = useRef<number>(0);
   const guideEndTimerRef = useRef<number>(0);
   const lastGuideVoiceAtRef = useRef<number>(0);
   const guideCursorRef = useRef<number>(0);
@@ -620,22 +622,35 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
   const scheduleIdleGuide = useCallback(() => {
     window.clearTimeout(idleTimerRef.current);
+    window.clearTimeout(helpTimerRef.current);
     // 대사 큐(첫 만남 통역 등)가 재생 중이면 끝난 뒤부터 6초 타이머를 시작해 통역 잘림 방지 (#77 ②)
     if (narrationManager.getState().isSpeaking) return;
     idleTimerRef.current = window.setTimeout(() => {
       if (narrationManager.getState().isSpeaking) return;
       const target = pickGuideTarget();
+      // 6초 무입력: 안내 건물 반짝 + 손가락 가이드 + 안내 대사(enqueue)
       setGuideTarget(target);
+      setGuideHelpActive(false);
       const now = Date.now();
       if (now - lastGuideVoiceAtRef.current > GUIDE_VOICE_GAP_MS) {
         lastGuideVoiceAtRef.current = now;
         narrationManager.enqueue(HUB_LINES[`guide_${target}`]);
       }
+
+      // 12초 무입력(6초 후 추가 6초): 몽실이 안내 장소 쪽으로 몇 걸음 걸어가며 반짝(자동 입장 금지 #79)
+      window.clearTimeout(helpTimerRef.current);
+      helpTimerRef.current = window.setTimeout(() => {
+        setGuideHelpActive(true);
+        setMongsilHopKey((k) => k + 1);
+        soundEngine.playSparkle(3);
+      }, IDLE_GUIDE_MS);
+
       window.clearTimeout(guideEndTimerRef.current);
       guideEndTimerRef.current = window.setTimeout(() => {
         setGuideTarget(null);
+        setGuideHelpActive(false);
         scheduleIdleGuide();
-      }, 6000);
+      }, IDLE_GUIDE_MS * 2);
     }, IDLE_GUIDE_MS);
   }, [pickGuideTarget]);
 
@@ -655,6 +670,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     return () => {
       unsub();
       window.clearTimeout(idleTimerRef.current);
+      window.clearTimeout(helpTimerRef.current);
       window.clearTimeout(guideEndTimerRef.current);
     };
   }, [scheduleIdleGuide]);
@@ -662,6 +678,8 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const handleAnyPointer = () => {
     soundEngine.unlock();
     if (guideTarget) setGuideTarget(null);
+    if (guideHelpActive) setGuideHelpActive(false);
+    window.clearTimeout(helpTimerRef.current);
     window.clearTimeout(guideEndTimerRef.current);
     scheduleIdleGuide();
   };
@@ -691,9 +709,11 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     }
   };
 
-  const mongsilPos = guideTarget
-    ? BUILDINGS.find((b) => b.id === guideTarget)!.mongsilSpot
-    : MONGSIL_HOME;
+  // 12초 도움(guideHelpActive) 시 몽실이 안내하는 장소 쪽으로 몇 걸음 걸어가며 반짝(자동 입장 금지)
+  const mongsilPos =
+    guideTarget && guideHelpActive
+      ? BUILDINGS.find((b) => b.id === guideTarget)!.mongsilSpot
+      : MONGSIL_HOME;
 
   return (
     <div
@@ -856,6 +876,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       {/* 몽실(+머리 위 루마 1덩어리) — 무입력 시 안 가 본 곳 앞으로 날아가 안내 */}
       <motion.div
         data-hub-mongsil-group="true"
+        data-hub-help-active={guideHelpActive ? 'true' : 'false'}
         className="absolute z-[6]"
         style={{ width: '13%', aspectRatio: '1' }}
         animate={{ left: `${mongsilPos.left}%`, bottom: `${mongsilPos.bottom}%` }}
