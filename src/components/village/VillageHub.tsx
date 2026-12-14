@@ -25,6 +25,9 @@ import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
 import { HUB_GUIDE_ORDER, HUB_LINES, HubPlaceId } from '../../content/village/hub';
 import { readBakeryProgress } from '../../content/village/bakery';
+import { readBathProgress } from '../../content/village/bath';
+import { readPicnicProgress } from '../../content/village/picnic';
+import { readNightStarCount, recordNightStarDay } from '../../engine/nightStars';
 
 const INK = '#5B4558';
 const VISITED_KEY = 'luma_playroom_hub_visited_v1';
@@ -189,7 +192,16 @@ const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
   const lit = progress.completedCount > 0 || progress.showcaseBreads.length > 0;
   const windowBreads = progress.showcaseBreads.slice(-3);
   return (
-    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible" data-hub-bakery-breads={windowBreads.length}>
+    <svg
+      viewBox="0 0 200 200"
+      className="w-full h-full overflow-visible"
+      data-hub-bakery-breads={windowBreads.length}
+      data-place-lit={lit ? 'true' : 'false'}
+    >
+      {/* 84번 도운 장소 불빛: 완료 후 따뜻한 창문 후광 유지 */}
+      {lit && (
+        <ellipse cx="77" cy="124" rx="44" ry="34" fill="#FFE699" opacity="0.38" />
+      )}
       {/* 구름 지붕 */}
       <path d="M24 78 Q18 50 46 46 Q54 22 82 30 Q100 12 122 28 Q152 22 158 48 Q186 52 176 78 Z" fill="#FFFFFF" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
       <rect x="34" y="76" width="132" height="112" rx="14" fill="#FFE3D3" stroke={INK} strokeWidth="5" />
@@ -246,55 +258,83 @@ const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
   );
 };
 
-const BathArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
-  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
-    {/* 둥근 지붕 + 무지개 */}
-    <path d="M30 86 A70 66 0 0 1 170 86 Z" fill="#D7ECFF" stroke={INK} strokeWidth="5" />
-    <path d="M56 86 A44 40 0 0 1 144 86" fill="none" stroke="#FF9BB8" strokeWidth="7" />
-    <path d="M68 86 A32 28 0 0 1 132 86" fill="none" stroke="#FFE282" strokeWidth="7" />
-    <rect x="36" y="84" width="128" height="104" rx="14" fill="#F6FBFF" stroke={INK} strokeWidth="5" />
-    {/* 창(미리보기: 거품 뽀글) */}
-    <rect x="48" y="104" width="60" height="46" rx="10" fill="#EAF6FF" stroke={INK} strokeWidth="4" />
-    {[0, 1, 2].map((i) => (
-      <motion.circle
-        key={i}
-        cx={64 + i * 14} cy="138" r={5 + (i % 2) * 2} fill="#FFFFFF" stroke="#96D6F5" strokeWidth="2.5"
-        animate={reduced ? undefined : { y: [0, -26], opacity: [1, 0] }}
-        transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.5 }}
+const BathArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
+  const lit = readBathProgress().completedCount > 0;
+  return (
+    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible" data-place-lit={lit ? 'true' : 'false'}>
+      {/* 84번 도운 장소 불빛: 완료 후 목욕탕 창문에 따뜻한 불빛 유지 */}
+      {lit && <ellipse cx="78" cy="127" rx="42" ry="32" fill="#FFE8A3" opacity="0.38" />}
+      {/* 둥근 지붕 + 무지개 */}
+      <path d="M30 86 A70 66 0 0 1 170 86 Z" fill="#D7ECFF" stroke={INK} strokeWidth="5" />
+      <path d="M56 86 A44 40 0 0 1 144 86" fill="none" stroke="#FF9BB8" strokeWidth="7" />
+      <path d="M68 86 A32 28 0 0 1 132 86" fill="none" stroke="#FFE282" strokeWidth="7" />
+      <rect x="36" y="84" width="128" height="104" rx="14" fill="#F6FBFF" stroke={INK} strokeWidth="5" />
+      {/* 창(미리보기: 거품 뽀글 + 도운 뒤 따뜻한 불빛) */}
+      <rect x="48" y="104" width="60" height="46" rx="10" fill={lit ? '#FFF0B8' : '#EAF6FF'} stroke={INK} strokeWidth="4" />
+      {[0, 1, 2].map((i) => (
+        <motion.circle
+          key={i}
+          cx={64 + i * 14} cy="138" r={5 + (i % 2) * 2} fill="#FFFFFF" stroke="#96D6F5" strokeWidth="2.5"
+          animate={reduced ? undefined : { y: [0, -26], opacity: [1, 0] }}
+          transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.5 }}
+        />
+      ))}
+      <rect x="122" y="124" width="32" height="64" rx="10" fill="#7FD8C3" stroke={INK} strokeWidth="4" />
+      <motion.rect
+        x="122" y="124" width="32" height="64" rx="10" fill="#D9F6EE" stroke={INK} strokeWidth="4"
+        animate={{ scaleX: open ? 0.15 : 1 }}
+        style={{ transformOrigin: '122px 156px' }}
+        transition={{ duration: 0.3 }}
       />
-    ))}
-    <rect x="122" y="124" width="32" height="64" rx="10" fill="#7FD8C3" stroke={INK} strokeWidth="4" />
-    <motion.rect
-      x="122" y="124" width="32" height="64" rx="10" fill="#D9F6EE" stroke={INK} strokeWidth="4"
-      animate={{ scaleX: open ? 0.15 : 1 }}
-      style={{ transformOrigin: '122px 156px' }}
-      transition={{ duration: 0.3 }}
-    />
-  </svg>
-);
+    </svg>
+  );
+};
 
-const PicnicArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
-  <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
-    {/* 꽃 아치 문 + 과일 바구니 (미리보기: 과일이 톡 떨어짐) */}
-    <path d="M40 188 V96 A60 60 0 0 1 160 96 V188" fill="none" stroke="#9ED9A0" strokeWidth="16" strokeLinecap="round" />
-    <path d="M40 188 V96 A60 60 0 0 1 160 96 V188" fill="none" stroke={INK} strokeWidth="4" opacity="0.6" />
-    {[[48, 92, '#FF9BB8'], [70, 54, '#FFE282'], [100, 40, '#D5B5F7'], [130, 54, '#FF9BB8'], [152, 92, '#FFE282'], [40, 140, '#D5B5F7'], [160, 140, '#FF9BB8']].map(([x, y, c], i) => (
-      <circle key={i} cx={x as number} cy={y as number} r="9" fill={c as string} stroke={INK} strokeWidth="3" />
-    ))}
-    <motion.circle
-      cx="100" cy="108" r="11" fill="#FF6B7A" stroke={INK} strokeWidth="3"
-      animate={reduced ? undefined : { y: [-30, 30, 30, -30], opacity: [0, 1, 1, 0] }}
-      transition={{ duration: 2.4, repeat: Infinity, times: [0, 0.4, 0.85, 1] }}
-    />
-    <path d="M66 150 H134 L126 186 Q100 192 74 186 Z" fill="#E8B98A" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
-    <motion.path
-      d="M72 150 Q100 118 128 150" fill="none" stroke="#C99B73" strokeWidth="6" strokeLinecap="round"
-      animate={{ rotate: open ? -30 : 0 }}
-      style={{ transformOrigin: '100px 150px' }}
-      transition={{ duration: 0.3 }}
-    />
-  </svg>
-);
+const PicnicArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
+  const lit = readPicnicProgress().completedCount > 0;
+  return (
+    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible" data-place-lit={lit ? 'true' : 'false'}>
+      {/* 꽃 아치 문 + 과일 바구니 (미리보기: 과일이 톡 떨어짐) */}
+      <path d="M40 188 V96 A60 60 0 0 1 160 96 V188" fill="none" stroke="#9ED9A0" strokeWidth="16" strokeLinecap="round" />
+      <path d="M40 188 V96 A60 60 0 0 1 160 96 V188" fill="none" stroke={INK} strokeWidth="4" opacity="0.6" />
+      {[[48, 92, '#FF9BB8'], [70, 54, '#FFE282'], [100, 40, '#D5B5F7'], [130, 54, '#FF9BB8'], [152, 92, '#FFE282'], [40, 140, '#D5B5F7'], [160, 140, '#FF9BB8']].map(([x, y, c], i) => (
+        <circle key={i} cx={x as number} cy={y as number} r="9" fill={c as string} stroke={INK} strokeWidth="3" />
+      ))}
+      {/* 84번 도운 장소 불빛: 완료 후 꽃 아치에 작은 따뜻한 등불 3개 유지 */}
+      {lit && (
+        <g>
+          {[[60, 72], [100, 54], [140, 72]].map(([lx, ly], i) => (
+            <g key={i}>
+              <circle cx={lx} cy={ly} r="12" fill="#FFE680" opacity="0.35" />
+              <motion.circle
+                cx={lx}
+                cy={ly}
+                r="5.5"
+                fill="#FFF4B8"
+                stroke="#F5B841"
+                strokeWidth="2"
+                animate={reduced ? undefined : { opacity: [0.75, 1, 0.75] }}
+                transition={{ duration: 2, repeat: Infinity, delay: i * 0.4 }}
+              />
+            </g>
+          ))}
+        </g>
+      )}
+      <motion.circle
+        cx="100" cy="108" r="11" fill="#FF6B7A" stroke={INK} strokeWidth="3"
+        animate={reduced ? undefined : { y: [-30, 30, 30, -30], opacity: [0, 1, 1, 0] }}
+        transition={{ duration: 2.4, repeat: Infinity, times: [0, 0.4, 0.85, 1] }}
+      />
+      <path d="M66 150 H134 L126 186 Q100 192 74 186 Z" fill="#E8B98A" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <motion.path
+        d="M72 150 Q100 118 128 150" fill="none" stroke="#C99B73" strokeWidth="6" strokeLinecap="round"
+        animate={{ rotate: open ? -30 : 0 }}
+        style={{ transformOrigin: '100px 150px' }}
+        transition={{ duration: 0.3 }}
+      />
+    </svg>
+  );
+};
 
 const CastleArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
   <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
@@ -585,6 +625,11 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [replayShakeKey, setReplayShakeKey] = useState(0);
   const [shakeBuildingId, setShakeBuildingId] = useState<string | null>(null);
   const [reduced, setReduced] = useState(false);
+  // 84번 흔적 저장 2단계: 논 날만큼 하늘에 쌓이는 별 개수(그림으로만 표시, 숫자 없음)
+  const [hubStarCount, setHubStarCount] = useState<number>(() => {
+    recordNightStarDay();
+    return readNightStarCount();
+  });
   const idleTimerRef = useRef<number>(0);
   const helpTimerRef = useRef<number>(0);
   const guideEndTimerRef = useRef<number>(0);
@@ -773,6 +818,30 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       {/* 배경 3층: 원경(하늘) · 중경(나무·꽃 언덕) · 근경(코드 SVG 길) + 아침 조명 */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <img src={bgHomeFar} alt="" decoding="async" className="absolute inset-0 w-full h-full object-cover object-center" />
+        {/* 84번 흔적 저장 2단계: 논 날만큼 하늘에 쌓이는 파스텔 별 그림 (숫자·글자 없음) */}
+        <div data-hub-night-stars={hubStarCount} className="pointer-events-none absolute inset-x-0 top-0 h-[28%]">
+          {Array.from({ length: Math.min(hubStarCount, 24) }).map((_, idx) => {
+            const leftPct = 10 + ((idx * 17) % 72);
+            const topPct = 16 + ((idx * 29) % 58);
+            const sizePx = 14 + (idx % 3) * 4;
+            return (
+              <svg
+                key={idx}
+                viewBox="0 0 24 24"
+                style={{ left: `${leftPct}%`, top: `${topPct}%`, width: `${sizePx}px`, height: `${sizePx}px` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 opacity-80"
+              >
+                <path
+                  d="M12 2 L14.8 8.6 L22 9.2 L16.4 13.8 L18.2 21 L12 17 L5.8 21 L7.6 13.8 L2 9.2 L9.2 8.6 Z"
+                  fill="#FFF2A6"
+                  stroke="#F5C96B"
+                  strokeWidth="1.2"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            );
+          })}
+        </div>
         <img
           src={bgHomeMid}
           alt=""
@@ -1035,6 +1104,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
         }}
         onFinishToStarEnd={() => {
           playLog.recordStarEnd();
+          setHubStarCount(readNightStarCount());
           setBedtimeStage('star_end');
         }}
       />

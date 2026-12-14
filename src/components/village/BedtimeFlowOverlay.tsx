@@ -10,14 +10,14 @@ import { MongsilArt } from '../../ep02/art/Ep02Characters';
 import { LumaCharacter } from './LumaCharacter';
 import { LUMA_EXTRA } from '../../content/village/luma';
 import { narrationManager } from '../../engine/narrationManager';
+import { readNightStarCount, recordNightStarDay } from '../../engine/nightStars';
 import { soundEngine } from '../../utils/soundEngine';
 
 export type BedtimeStage = 'idle' | 'yawn' | 'sleeping' | 'star_end';
 
-const NIGHT_STARS_KEY = 'luma_night_stars_v1';
 const INK = '#5B4558';
 
-// 밤하늘에 별을 배치할 고정 좌표 목록(숫자 없이 그림으로만 누적 표현, 최대 24개)
+// 밤하늘에 별을 배치할 고정 좌표 목록(숫자 없이 그림으로만 누적 표현, 최대 24개 #84)
 const STAR_POSITIONS: ReadonlyArray<{ x: number; y: number; size: number }> = [
   { x: 50, y: 24, size: 38 },
   { x: 34, y: 20, size: 28 },
@@ -31,25 +31,26 @@ const STAR_POSITIONS: ReadonlyArray<{ x: number; y: number; size: number }> = [
   { x: 29, y: 36, size: 22 },
   { x: 71, y: 35, size: 22 },
   { x: 48, y: 36, size: 20 },
+  { x: 11, y: 28, size: 18 },
+  { x: 89, y: 27, size: 19 },
+  { x: 25, y: 12, size: 19 },
+  { x: 74, y: 12, size: 20 },
+  { x: 38, y: 28, size: 18 },
+  { x: 62, y: 29, size: 18 },
+  { x: 19, y: 40, size: 17 },
+  { x: 81, y: 39, size: 18 },
+  { x: 53, y: 10, size: 17 },
+  { x: 33, y: 9, size: 16 },
+  { x: 67, y: 9, size: 16 },
+  { x: 45, y: 42, size: 17 },
 ];
 
 function readStarCount(): number {
-  try {
-    const n = Number(window.localStorage.getItem(NIGHT_STARS_KEY) || '0');
-    return Number.isFinite(n) && n >= 0 ? Math.min(n, STAR_POSITIONS.length) : 0;
-  } catch {
-    return 0;
-  }
+  return Math.min(readNightStarCount(), STAR_POSITIONS.length);
 }
 
 function incrementStarCount(): number {
-  const next = Math.min(readStarCount() + 1, STAR_POSITIONS.length);
-  try {
-    window.localStorage.setItem(NIGHT_STARS_KEY, String(next));
-  } catch {
-    // 저장 불가 환경 무시
-  }
-  return next;
+  return Math.min(recordNightStarDay(), STAR_POSITIONS.length);
 }
 
 export interface BedtimeFlowOverlayProps {
