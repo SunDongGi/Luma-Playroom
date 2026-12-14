@@ -340,11 +340,11 @@ class NarrationManager {
   }
 
   /**
-   * 루마 영어 단어 메아리 재생 헬퍼 (#72)
+   * 루마 영어 단어 메아리 재생 헬퍼 (#72, #88)
    * - 루마 영어(음성 파일 전용, TTS 폴백 금지) → 필요 시 1초 뒤 몽실 한국어 통역
+   * - 88번: 현재 재생 중인 몽실 대사를 중간에 pause로 끊지 않도록 항상 enqueue로 이어 붙인다.
    */
   public speakLumaEcho(word: LumaWord, options?: LumaEchoOptions) {
-    const interrupt = options?.interrupt ?? false;
     const includeTranslation = options?.includeTranslation ?? false;
     const translationDelayMs = options?.translationDelayMs ?? 1000;
 
@@ -359,16 +359,7 @@ class NarrationManager {
       text: word.ko,
     };
 
-    if (interrupt) {
-      if (includeTranslation) {
-        this.speakSequence([lumaLine, { line: koLine, delayMs: translationDelayMs }]);
-      } else {
-        this.speak(lumaLine);
-      }
-      return;
-    }
-
-    // 기존 몽실 대사와 겹치지 않도록 큐에 순서대로 붙인다
+    // 기존 몽실 대사와 겹치거나 중간에 잘리지 않도록 항상 큐에 순서대로 붙인다 (#88)
     this.enqueue(lumaLine, this.isSpeaking ? 250 : 0);
     if (includeTranslation) {
       this.enqueue(koLine, translationDelayMs);

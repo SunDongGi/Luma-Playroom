@@ -122,7 +122,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     soundEngine.playHarpGlissando(4);
     if (!fromHelp) {
       playLog.tap('shower', 'bath');
-      if (phaseRef.current === 'play') triggerLumaEcho('splash', { interrupt: true });
+      if (phaseRef.current === 'play') triggerLumaEcho('splash');
     }
     later(() => {
       setShowering(false);
@@ -135,7 +135,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
         setMudLeft(0);
       } else if (stepRef.current === 0 && !showerEarlySaidRef.current && phaseRef.current === 'play') {
         showerEarlySaidRef.current = true;
-        narrationManager.speak(BATH_LINES.showerEarly);
+        narrationManager.enqueue(BATH_LINES.showerEarly, 200);
       }
     }, 1500);
   }, [showering, later]);
@@ -429,7 +429,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
         onClick={() => {
           setDuckHop((d) => d + 1);
           soundEngine.playBubblePop(5);
-          if (duckHop % 3 === 0) narrationManager.speak(BATH_LINES.duck);
+          if (duckHop % 3 === 0) narrationManager.enqueue(BATH_LINES.duck, 150);
           playLog.tap('duck', 'bath');
         }}
         className="absolute z-[13] left-[62%] top-[54%] w-[96px] h-[96px] bg-transparent"

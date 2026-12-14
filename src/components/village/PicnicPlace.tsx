@@ -121,13 +121,12 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     setGround(groundRef.current);
     setBasket((b) => [...b, f]);
     if (!fromHelp) playLog.tap(`fruit_${f.color}`, 'picnic');
-    let echoed = false;
     if (!fromHelp && phaseRef.current === 'play') {
-      // 메아리 타이밍(§77 ③): 루마가 먼저 즉시 말하고 몽실 대사가 뒤에 이어짐
+      // 88번: 앞선 몽실 대사를 끊지 않도록 루마 메아리도 enqueue로 이어 재생
       if (f.color === 'red') {
-        echoed = triggerLumaEcho('red', { interrupt: true }) || triggerLumaEcho('apple', { interrupt: true });
+        triggerLumaEcho('red') || triggerLumaEcho('apple');
       } else {
-        echoed = triggerLumaEcho('apple', { interrupt: true });
+        triggerLumaEcho('apple');
       }
     }
     if (f.color === target && matchedRef.current < NEED) {
@@ -136,20 +135,12 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       setCheer((c) => c + 1);
       soundEngine.playHarpGlissando(matchedRef.current + 1);
       if (phaseRef.current === 'play' && matchedRef.current < NEED) {
-        if (echoed) {
-          narrationManager.enqueue(PICNIC_LINES.match, 300);
-        } else {
-          narrationManager.speak(PICNIC_LINES.match);
-        }
+        narrationManager.enqueue(PICNIC_LINES.match, 300);
       }
     } else {
       soundEngine.playBubblePop(2);
       if (phaseRef.current === 'play' && Math.random() < 0.4) {
-        if (echoed) {
-          narrationManager.enqueue(PICNIC_LINES.yum, 300);
-        } else {
-          narrationManager.speak(PICNIC_LINES.yum);
-        }
+        narrationManager.enqueue(PICNIC_LINES.yum, 300);
       }
     }
   }, [target, triggerLumaEcho]);

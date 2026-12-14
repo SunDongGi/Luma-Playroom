@@ -186,13 +186,9 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       setDoughToppings([]);
       setBaking(false);
       if (!fromDemo && phaseRef.current === 'play') {
-        // 메아리 타이밍(§77 ③): 루마가 먼저 즉시 말하고 몽실 대사가 뒤에 이어짐 (1.5초 이내)
-        const echoed = triggerLumaEcho('bread', { interrupt: true });
-        if (echoed) {
-          narrationManager.enqueue(BAKERY_LINES.baked, 300);
-        } else {
-          narrationManager.speak(BAKERY_LINES.baked);
-        }
+        // 88번: 앞선 몽실 대사를 끊지 않도록 루마 메아리·몽실 대사 모두 enqueue로 이어 재생
+        triggerLumaEcho('bread');
+        narrationManager.enqueue(BAKERY_LINES.baked, 300);
       }
     }, 1300);
   }, [later, triggerLumaEcho]);
@@ -206,7 +202,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       // 부탁 전이거나 접시가 다 찼으면 둥실이가 기뻐하며 받음 (거절 없음)
       setDungsilHappy((h) => h + 1);
       soundEngine.playBubblePop(3);
-      if (requestShown) narrationManager.speak(BAKERY_LINES.dungsilEat);
+      if (requestShown) narrationManager.enqueue(BAKERY_LINES.dungsilEat, 200);
       return;
     }
     setPlate((prev) => [...prev, bread]);
@@ -214,7 +210,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     soundEngine.playHarpGlissando(stateRef.current.plate.length + 1);
     setMujiHappy((h) => h + 1);
     if (!fromHelp && phaseRef.current === 'play') {
-      triggerLumaEcho('yummy', { interrupt: true });
+      triggerLumaEcho('yummy');
     }
   }, [requestCount, requestShown, triggerLumaEcho]);
 
