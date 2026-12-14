@@ -33,10 +33,10 @@ export interface EpisodeRoundConfig {
   hintVisualSec: number;
 }
 
-/** 내레이션 및 구름 요정 대사 표준 구조 */
+/** 내레이션 및 구름 요정·루마 대사 표준 구조 */
 export interface NarrationLine {
   id: string;
-  speaker: 'narrator' | 'fairy';
+  speaker: 'narrator' | 'fairy' | 'luma';
   text: string;
   /** 실제 성우 녹음 파일 경로 (추후 파일만 넣으면 SpeechSynthesis 대신 즉시 재생) */
   audioUrl?: string;

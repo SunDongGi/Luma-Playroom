@@ -4,6 +4,7 @@
 //   또는 부드러운 캐릭터 차임으로 자동 폴백한다.
 
 import { NarrationLine } from '../content/episodes/types';
+import type { LumaWord } from '../content/village/luma';
 import { soundEngine } from '../utils/soundEngine';
 import { getVoiceUrl } from '../content/voiceManifest';
 import {
@@ -45,6 +46,20 @@ export function triggerTouchFeedback(
   }
 }
 
+type QueuedNarrationItem = {
+  line: NarrationLine;
+  delayMs: number;
+};
+
+export interface LumaEchoOptions {
+  /** true면 기존 대사·큐를 비우고 즉시 재생(아이의 새 탭 반응 우선). 기본 false(진행 중 대사 뒤에 이어서 재생) */
+  interrupt?: boolean;
+  /** true면 루마 영어 재생 후 translationDelayMs 뒤에 몽실 한국어 통역을 이어서 재생 */
+  includeTranslation?: boolean;
+  /** 루마 영어 종료 후 몽실 통역까지 대기 시간(ms). 기본 1000ms */
+  translationDelayMs?: number;
+}
+
 class NarrationManager {
   private currentLine: NarrationLine | null = null;
   private isSpeaking = false;
@@ -52,6 +67,8 @@ class NarrationManager {
   private activeObjectUrl: string | null = null;
   private speakToken = 0;
   private fallbackTimer: number | null = null;
+  private queue: QueuedNarrationItem[] = [];
+  private queueTimer: number | null = null;
   private listeners = new Set<NarrationListener>();
 
   constructor() {
@@ -87,9 +104,15 @@ class NarrationManager {
     this.listeners.forEach((fn) => fn(snapshot));
   }
 
-  /** 재생 중인 오디오/음성 합성을 즉시 중단 */
+  /** 재생 중인 오디오/음성 합성과 대기 큐를 즉시 중단·초기화 */
   public stop() {
     this.speakToken += 1;
+    this.queue = [];
+
+    if (this.queueTimer !== null) {
+      window.clearTimeout(this.queueTimer);
+      this.queueTimer = null;
+    }
 
     if (this.fallbackTimer !== null) {
       window.clearTimeout(this.fallbackTimer);
@@ -138,9 +161,12 @@ class NarrationManager {
   }
 
   /** SpeechSynthesis 미지원/실패 시 부드러운 캐릭터 차임 폴백 */
-  private playCharacterChimeFallback(line: NarrationLine) {
+  private playCharacterChimeFallback(line: NarrationLine, token: number) {
+    if (this.speakToken !== token) return;
     soundEngine.unlock();
-    if (line.speaker === 'fairy') {
+    if (line.speaker === 'luma') {
+      soundEngine.playSparkle(4);
+    } else if (line.speaker === 'fairy') {
       soundEngine.playMusicBoxNote(659.25, 0.13, 0.45, 0);
       soundEngine.playMusicBoxNote(880.0, 0.12, 0.5, 0.08);
     } else {
@@ -149,21 +175,128 @@ class NarrationManager {
     }
 
     this.fallbackTimer = window.setTimeout(() => {
-      this.isSpeaking = false;
       this.fallbackTimer = null;
-      this.emit();
-    }, 1100);
+      this.finishCurrent(token);
+    }, line.speaker === 'luma' ? 500 : 1100);
   }
 
-  /** 대사 재생: 부모 녹음(IndexedDB) → 파일 음성(getVoiceUrl) → SpeechSynthesis → 차임 폴백 */
+  /** 현재 대사 종료 후 대기 큐의 다음 항목을 순서대로 재생 */
+  private finishCurrent(token: number) {
+    if (this.speakToken !== token) return;
+
+    const next = this.queue.shift();
+    if (!next) {
+      this.isSpeaking = false;
+      this.emit();
+      return;
+    }
+
+    if (next.delayMs > 0 && typeof window !== 'undefined') {
+      this.queueTimer = window.setTimeout(() => {
+        this.queueTimer = null;
+        if (this.speakToken !== token) return;
+        this.playLineInternal(next.line, token);
+      }, next.delayMs);
+    } else {
+      this.playLineInternal(next.line, token);
+    }
+  }
+
+  /** 대사 즉시 재생(기존 대사·큐를 비우고 새 반응 우선): 부모 녹음 → 파일 음성 → (비-루마만) TTS → 차임 */
   public speak(line: NarrationLine) {
     this.stop();
     const token = this.speakToken;
+    this.playLineInternal(line, token);
+  }
+
+  /** 현재 대사가 재생 중이면 뒤에 순서대로 이어서 재생, 비어 있으면 즉시(또는 delayMs 후) 재생 */
+  public enqueue(line: NarrationLine, delayMs = 0) {
+    if (soundEngine.isMuted() || typeof window === 'undefined') return;
+    if (!this.isSpeaking && this.queue.length === 0 && this.queueTimer === null) {
+      const token = this.speakToken;
+      if (delayMs > 0) {
+        this.isSpeaking = true;
+        this.emit();
+        this.queueTimer = window.setTimeout(() => {
+          this.queueTimer = null;
+          if (this.speakToken !== token) return;
+          this.playLineInternal(line, token);
+        }, delayMs);
+      } else {
+        this.playLineInternal(line, token);
+      }
+      return;
+    }
+    this.queue.push({ line, delayMs });
+  }
+
+  /** 기존 대사·큐를 비우고 여러 대사를 순서대로 재생 */
+  public speakSequence(items: Array<NarrationLine | { line: NarrationLine; delayMs?: number }>) {
+    this.stop();
+    if (items.length === 0) return;
+    const normalized: QueuedNarrationItem[] = items.map((it) =>
+      'line' in it ? { line: it.line, delayMs: it.delayMs ?? 0 } : { line: it, delayMs: 0 }
+    );
+    const first = normalized.shift()!;
+    this.queue.push(...normalized);
+    const token = this.speakToken;
+    if (first.delayMs > 0 && typeof window !== 'undefined') {
+      this.isSpeaking = true;
+      this.emit();
+      this.queueTimer = window.setTimeout(() => {
+        this.queueTimer = null;
+        if (this.speakToken !== token) return;
+        this.playLineInternal(first.line, token);
+      }, first.delayMs);
+    } else {
+      this.playLineInternal(first.line, token);
+    }
+  }
+
+  /**
+   * 루마 영어 단어 메아리 재생 헬퍼 (#72)
+   * - 루마 영어(음성 파일 전용, TTS 폴백 금지) → 필요 시 1초 뒤 몽실 한국어 통역
+   */
+  public speakLumaEcho(word: LumaWord, options?: LumaEchoOptions) {
+    const interrupt = options?.interrupt ?? false;
+    const includeTranslation = options?.includeTranslation ?? false;
+    const translationDelayMs = options?.translationDelayMs ?? 1000;
+
+    const lumaLine: NarrationLine = {
+      id: word.id,
+      speaker: 'luma',
+      text: word.en,
+    };
+    const koLine: NarrationLine = {
+      id: word.koId,
+      speaker: 'fairy',
+      text: word.ko,
+    };
+
+    if (interrupt) {
+      if (includeTranslation) {
+        this.speakSequence([lumaLine, { line: koLine, delayMs: translationDelayMs }]);
+      } else {
+        this.speak(lumaLine);
+      }
+      return;
+    }
+
+    // 기존 몽실 대사와 겹치지 않도록 큐에 순서대로 붙인다
+    this.enqueue(lumaLine, this.isSpeaking ? 250 : 0);
+    if (includeTranslation) {
+      this.enqueue(koLine, translationDelayMs);
+    }
+  }
+
+  private playLineInternal(line: NarrationLine, token: number) {
+    if (this.speakToken !== token) return;
     this.currentLine = line;
     this.isSpeaking = true;
     this.emit();
 
     if (soundEngine.isMuted() || typeof window === 'undefined') {
+      this.queue = [];
       this.isSpeaking = false;
       this.emit();
       return;
@@ -189,10 +322,7 @@ class NarrationManager {
         };
         audio.onended = () => {
           cleanup();
-          if (this.speakToken === token) {
-            this.isSpeaking = false;
-            this.emit();
-          }
+          this.finishCurrent(token);
         };
         audio.onerror = () => {
           cleanup();
@@ -224,29 +354,45 @@ class NarrationManager {
       audio.onended = () => {
         if (this.activeAudio === audio) {
           this.activeAudio = null;
-          this.isSpeaking = false;
-          this.emit();
+          this.finishCurrent(token);
         }
       };
       audio.onerror = () => {
         if (this.activeAudio === audio) {
           this.activeAudio = null;
-          this.speakWithSynthesisOrChime(line);
+          this.handleFileFallback(line, token);
         }
       };
       audio.play().catch(() => {
         if (this.activeAudio === audio) {
           this.activeAudio = null;
-          this.speakWithSynthesisOrChime(line);
+          this.handleFileFallback(line, token);
         }
       });
       return;
     }
 
-    this.speakWithSynthesisOrChime(line);
+    this.handleFileFallback(line, token);
   }
 
-  private speakWithSynthesisOrChime(line: NarrationLine) {
+  /** 파일 재생 불가 시 폴백: 루마는 브라우저 TTS(한국어 억양) 절대 금지, 비-루마만 TTS 허용 */
+  private handleFileFallback(line: NarrationLine, token: number) {
+    if (this.speakToken !== token) return;
+    if (line.speaker === 'luma') {
+      // 루마 대사는 음성 파일만 재생 (TTS 폴백 금지 — 조용한 반짝 차임 후 다음 큐 진행)
+      this.playCharacterChimeFallback(line, token);
+      return;
+    }
+    this.speakWithSynthesisOrChime(line, token);
+  }
+
+  private speakWithSynthesisOrChime(line: NarrationLine, token: number) {
+    if (this.speakToken !== token) return;
+    if (line.speaker === 'luma') {
+      this.playCharacterChimeFallback(line, token);
+      return;
+    }
+
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         const utterance = new SpeechSynthesisUtterance(line.text);
@@ -266,11 +412,10 @@ class NarrationManager {
         }
 
         utterance.onend = () => {
-          this.isSpeaking = false;
-          this.emit();
+          this.finishCurrent(token);
         };
         utterance.onerror = () => {
-          this.playCharacterChimeFallback(line);
+          this.playCharacterChimeFallback(line, token);
         };
 
         window.speechSynthesis.speak(utterance);
@@ -280,7 +425,7 @@ class NarrationManager {
       }
     }
 
-    this.playCharacterChimeFallback(line);
+    this.playCharacterChimeFallback(line, token);
   }
 
   /** 마지막 대사 다시 듣기 */
