@@ -217,7 +217,15 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     }, 4200);
   }, [phase, later, addFoam]);
 
-  // 완료
+  // 완료 (#81: 완료 대사 → toVillage → luma-thank-you 큐가 모두 끝난 뒤 + 1초 후 귀환, 최대 15초 안전장치)
+  const returnCancelRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      returnCancelRef.current?.();
+      returnCancelRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (step !== 2 || phase !== 'play') return;
     setPhase('clean');
@@ -225,14 +233,13 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     later(() => {
       soundEngine.playCelebration();
       narrationManager.enqueue(BATH_LINES.clean, 250);
+      narrationManager.enqueue(BATH_LINES.toVillage, 350);
+      triggerLumaThankYou();
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBathProgress(progressRef.current);
+      returnCancelRef.current?.();
+      returnCancelRef.current = narrationManager.waitForIdle(onGoHome, 1000, 15000, BATH_LINES.clean.id);
     }, 400);
-    later(() => {
-      narrationManager.enqueue(BATH_LINES.toVillage, 300);
-      triggerLumaThankYou();
-    }, 4200);
-    later(() => onGoHome(), 9500);
   }, [step, phase, later, onGoHome, triggerLumaThankYou]);
 
   // 무입력 안내

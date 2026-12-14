@@ -552,6 +552,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const idleTimerRef = useRef<number>(0);
   const helpTimerRef = useRef<number>(0);
   const guideEndTimerRef = useRef<number>(0);
+  const guideActiveRef = useRef<boolean>(false);
   const lastGuideVoiceAtRef = useRef<number>(0);
   const guideCursorRef = useRef<number>(0);
 
@@ -623,12 +624,14 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const scheduleIdleGuide = useCallback(() => {
     window.clearTimeout(idleTimerRef.current);
     window.clearTimeout(helpTimerRef.current);
-    // 대사 큐(첫 만남 통역 등)가 재생 중이면 끝난 뒤부터 6초 타이머를 시작해 통역 잘림 방지 (#77 ②)
+    guideActiveRef.current = false;
+    // 대사 큐(첫 만남 통역 등)가 재생 중이면 끝난 뒤부터 6초/12초 타이머를 시작해 통역 잘림 방지 (#77 ②)
     if (narrationManager.getState().isSpeaking) return;
     idleTimerRef.current = window.setTimeout(() => {
       if (narrationManager.getState().isSpeaking) return;
       const target = pickGuideTarget();
       // 6초 무입력: 안내 건물 반짝 + 손가락 가이드 + 안내 대사(enqueue)
+      guideActiveRef.current = true;
       setGuideTarget(target);
       setGuideHelpActive(false);
       const now = Date.now();
@@ -637,7 +640,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
         narrationManager.enqueue(HUB_LINES[`guide_${target}`]);
       }
 
-      // 12초 무입력(6초 후 추가 6초): 몽실이 안내 장소 쪽으로 몇 걸음 걸어가며 반짝(자동 입장 금지 #79)
+      // 12초 무입력(마지막 입력/초기 대사 종료 기준 정확히 12초): 몽실이 안내 장소 쪽으로 몇 걸음 걸어가며 반짝(자동 입장 금지 #79, #81)
       window.clearTimeout(helpTimerRef.current);
       helpTimerRef.current = window.setTimeout(() => {
         setGuideHelpActive(true);
@@ -647,6 +650,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
       window.clearTimeout(guideEndTimerRef.current);
       guideEndTimerRef.current = window.setTimeout(() => {
+        guideActiveRef.current = false;
         setGuideTarget(null);
         setGuideHelpActive(false);
         scheduleIdleGuide();
@@ -660,6 +664,11 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       scheduleIdleGuide();
     }
     const unsub = narrationManager.subscribe((state) => {
+      // 6초 안내 대사가 재생·종료되는 동안에는 12초 도움 타이머를 리셋하지 않는다 (#81 ②)
+      if (guideActiveRef.current) {
+        wasSpeaking = state.isSpeaking;
+        return;
+      }
       if (state.isSpeaking) {
         window.clearTimeout(idleTimerRef.current);
       } else if (wasSpeaking && !state.isSpeaking) {
@@ -669,6 +678,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     });
     return () => {
       unsub();
+      guideActiveRef.current = false;
       window.clearTimeout(idleTimerRef.current);
       window.clearTimeout(helpTimerRef.current);
       window.clearTimeout(guideEndTimerRef.current);
@@ -677,6 +687,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
   const handleAnyPointer = () => {
     soundEngine.unlock();
+    guideActiveRef.current = false;
     if (guideTarget) setGuideTarget(null);
     if (guideHelpActive) setGuideHelpActive(false);
     window.clearTimeout(helpTimerRef.current);

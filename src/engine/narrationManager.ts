@@ -99,6 +99,87 @@ class NarrationManager {
     return { currentLine: this.currentLine, isSpeaking: this.isSpeaking };
   }
 
+  /**
+   * 현재 재생 중이거나 큐에 쌓인 모든 대사가 끝난 뒤 afterIdleMs 후에 onIdle을 1회 호출한다.
+   * 안전장치로 최대 maxWaitMs(기본 15초)가 지나면 즉시 호출한다. (#81)
+   * anchorLineId를 지정하면, 앞선 대사 큐가 끝나고 해당 완료 대사가 실제 재생을 시작할 때부터
+   * maxWaitMs(15초) 안전장치를 카운트해 완료 대사·luma-thank-you가 잘리지 않게 보장한다.
+   * 반환된 cleanup 함수를 호출하면 대기를 취소한다.
+   */
+  public waitForIdle(
+    onIdle: () => void,
+    afterIdleMs = 1000,
+    maxWaitMs = 15000,
+    anchorLineId?: string
+  ): () => void {
+    if (typeof window === 'undefined') return () => {};
+    let settled = false;
+    let idleTimer: number | null = null;
+    let maxTimer: number | null = null;
+    let hardCapTimer: number | null = null;
+    let anchorStarted = !anchorLineId;
+    let unsub: (() => void) | null = null;
+
+    const cleanup = () => {
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+      if (maxTimer !== null) {
+        window.clearTimeout(maxTimer);
+        maxTimer = null;
+      }
+      if (hardCapTimer !== null) {
+        window.clearTimeout(hardCapTimer);
+        hardCapTimer = null;
+      }
+      if (unsub) {
+        unsub();
+        unsub = null;
+      }
+    };
+
+    const fire = (reason: 'idle' | 'max' | 'hardcap') => {
+      if (settled) return;
+      settled = true;
+      if (import.meta.env.DEV) {
+        console.info(`[audio-trace] waitForIdle:fire reason=${reason} t=${Math.round(performance.now())}`);
+      }
+      cleanup();
+      onIdle();
+    };
+
+    if (anchorStarted) {
+      maxTimer = window.setTimeout(() => fire('max'), maxWaitMs);
+    } else {
+      hardCapTimer = window.setTimeout(() => fire('hardcap'), maxWaitMs + 10000);
+    }
+
+    const checkState = (state: NarrationState) => {
+      if (settled) return;
+      if (!anchorStarted && state.currentLine?.id === anchorLineId) {
+        anchorStarted = true;
+        maxTimer = window.setTimeout(() => fire('max'), maxWaitMs);
+      }
+      const busy = state.isSpeaking || this.queue.length > 0 || this.queueTimer !== null;
+      if (!busy) {
+        if (idleTimer === null) {
+          idleTimer = window.setTimeout(() => fire('idle'), afterIdleMs);
+        }
+      } else if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    };
+
+    unsub = this.subscribe(checkState);
+
+    return () => {
+      settled = true;
+      cleanup();
+    };
+  }
+
   private emit() {
     const snapshot = this.getState();
     this.listeners.forEach((fn) => fn(snapshot));
@@ -121,6 +202,11 @@ class NarrationManager {
 
     if (this.activeAudio) {
       try {
+        if (import.meta.env.DEV && !this.activeAudio.paused && !this.activeAudio.ended) {
+          console.info(
+            `[audio-trace] pause id=${this.currentLine?.id ?? 'unknown'} cur=${this.activeAudio.currentTime.toFixed(2)} dur=${(this.activeAudio.duration || 0).toFixed(2)} t=${Math.round(performance.now())}`
+          );
+        }
         this.activeAudio.pause();
         this.activeAudio.currentTime = 0;
       } catch {
@@ -351,7 +437,15 @@ class NarrationManager {
     if (resolvedAudioUrl) {
       const audio = new Audio(resolvedAudioUrl);
       this.activeAudio = audio;
+      if (import.meta.env.DEV) {
+        console.info(`[audio-trace] play id=${line.id} t=${Math.round(performance.now())}`);
+      }
       audio.onended = () => {
+        if (import.meta.env.DEV) {
+          console.info(
+            `[audio-trace] ended id=${line.id} dur=${(audio.duration || 0).toFixed(2)} t=${Math.round(performance.now())}`
+          );
+        }
         if (this.activeAudio === audio) {
           this.activeAudio = null;
           this.finishCurrent(token);

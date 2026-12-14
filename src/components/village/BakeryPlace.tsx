@@ -250,7 +250,15 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     return () => window.clearTimeout(id);
   }, [phase, tray.length, requestShown, requestCount, later]);
 
-  // 부탁 완료
+  // 부탁 완료 (#81: 완료 대사 → toVillage → luma-thank-you 큐가 모두 끝난 뒤 + 1초 후 귀환, 최대 15초 안전장치)
+  const returnCancelRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      returnCancelRef.current?.();
+      returnCancelRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (phase !== 'play' || plate.length < requestCount) return;
     setPhase('thanks');
@@ -258,14 +266,13 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     later(() => {
       soundEngine.playCelebration();
       narrationManager.enqueue(BAKERY_LINES.thanks, 250);
+      narrationManager.enqueue(BAKERY_LINES.toVillage, 350);
+      triggerLumaThankYou();
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBakeryProgress(progressRef.current);
+      returnCancelRef.current?.();
+      returnCancelRef.current = narrationManager.waitForIdle(onGoHome, 1000, 15000, BAKERY_LINES.thanks.id);
     }, 600);
-    later(() => {
-      narrationManager.enqueue(BAKERY_LINES.toVillage, 300);
-      triggerLumaThankYou();
-    }, 3600);
-    later(() => onGoHome(), 9000);
   }, [phase, plate.length, requestCount, later, onGoHome, triggerLumaThankYou]);
 
   // ---------- 무입력 안내 (6초: 다음 할 곳 반짝 / 12초: 몽실이 같이) ----------

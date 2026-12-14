@@ -197,7 +197,15 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  // 완료
+  // 완료 (#81: 완료 대사 → toVillage → luma-thank-you 큐가 모두 끝난 뒤 + 1초 후 귀환, 최대 15초 안전장치)
+  const returnCancelRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      returnCancelRef.current?.();
+      returnCancelRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (matched < NEED || phase !== 'play') return;
     setPhase('done');
@@ -205,14 +213,13 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     later(() => {
       soundEngine.playCelebration();
       narrationManager.enqueue(PICNIC_LINES.done, 250);
+      narrationManager.enqueue(PICNIC_LINES.toVillage, 350);
+      triggerLumaThankYou();
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writePicnicProgress(progressRef.current);
+      returnCancelRef.current?.();
+      returnCancelRef.current = narrationManager.waitForIdle(onGoHome, 1000, 15000, PICNIC_LINES.done.id);
     }, 500);
-    later(() => {
-      narrationManager.enqueue(PICNIC_LINES.toVillage, 300);
-      triggerLumaThankYou();
-    }, 4000);
-    later(() => onGoHome(), 9500);
   }, [matched, phase, later, onGoHome, triggerLumaThankYou]);
 
   // 무입력 안내
