@@ -286,11 +286,8 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
       setIntroPetted(false);
       narrationManager.speak(episode.scripts.intro.enter);
       if (episode.scripts.intro.enterFollowUp) {
-        timers.push(
-          window.setTimeout(() => {
-            narrationManager.speak(episode.scripts.intro.enterFollowUp!);
-          }, 2200)
-        );
+        // 앞 대사를 끊지 않도록 끝난 뒤 이어 붙인다(speak는 앞 대사를 멈춤)
+        narrationManager.enqueue(episode.scripts.intro.enterFollowUp, 300);
       }
     } else if (currentStep === 'color_hunt') {
       setRevealedAreas([]);
