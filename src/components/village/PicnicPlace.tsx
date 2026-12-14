@@ -91,6 +91,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       idleRef.current.forEach((t) => window.clearTimeout(t));
+      narrationManager.stop();
     };
   }, []);
 
@@ -153,10 +154,10 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     }
   }, [target, triggerLumaEcho]);
 
-  // ---------- 도착 → 시범 → 놀이 ----------
+  // ---------- 도착 → 시범 → 놀이 (진행 대사는 enqueue로 앞 대사 잘림 방지 #78) ----------
   useEffect(() => {
     narrationManager.speak(PICNIC_LINES.arrive);
-    later(() => narrationManager.speak(PICNIC_LINES.basket), 2800);
+    later(() => narrationManager.enqueue(PICNIC_LINES.basket, 200), 2800);
     later(() => {
       skippedDemoRef.current = progressRef.current.demoSeen;
       setPhase(progressRef.current.demoSeen ? 'play' : 'demo');
@@ -165,16 +166,16 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
 
   useEffect(() => {
     if (phase === 'play') {
-      if (skippedDemoRef.current) narrationManager.speak(PICNIC_LINES.yourTurn);
+      if (skippedDemoRef.current) narrationManager.enqueue(PICNIC_LINES.yourTurn, 200);
       later(() => {
         setRequestShown(true);
         soundEngine.playSparkle();
-        narrationManager.speak(REQUEST_LINE[target as 'red' | 'yellow' | 'purple']);
+        narrationManager.enqueue(REQUEST_LINE[target as 'red' | 'yellow' | 'purple'], 250);
       }, 2400);
       return;
     }
     if (phase !== 'demo') return;
-    narrationManager.speak(PICNIC_LINES.demo);
+    narrationManager.enqueue(PICNIC_LINES.demo, 200);
     setDemoHand({ left: '12%', top: '36%' });
     later(() => dropFruit(target), 900);
     later(() => {
@@ -190,7 +191,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       setDemoHand(null);
       progressRef.current = { ...progressRef.current, demoSeen: true };
       writePicnicProgress(progressRef.current);
-      narrationManager.speak(PICNIC_LINES.yourTurn);
+      narrationManager.enqueue(PICNIC_LINES.yourTurn, 200);
       setPhase('play');
     }, 3900);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,12 +204,12 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     setHint(null);
     later(() => {
       soundEngine.playCelebration();
-      narrationManager.speak(PICNIC_LINES.done);
+      narrationManager.enqueue(PICNIC_LINES.done, 250);
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writePicnicProgress(progressRef.current);
     }, 500);
     later(() => {
-      narrationManager.speak(PICNIC_LINES.toVillage);
+      narrationManager.enqueue(PICNIC_LINES.toVillage, 300);
       triggerLumaThankYou();
     }, 4000);
     later(() => onGoHome(), 9500);
@@ -226,7 +227,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       }, IDLE_HINT_MS),
       window.setTimeout(() => {
         if (!requestShown) return;
-        narrationManager.speak(PICNIC_LINES.together);
+        narrationManager.enqueue(PICNIC_LINES.together, 200);
         const m = groundRef.current.find((f) => f.color === target);
         if (m) putInBasket(m.key, true);
         else dropFruit(target);

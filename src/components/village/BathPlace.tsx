@@ -93,6 +93,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       idleRef.current.forEach((t) => window.clearTimeout(t));
+      narrationManager.stop();
     };
   }, []);
 
@@ -111,7 +112,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
       stepRef.current = 1;
       setStep(1);
       soundEngine.playSparkle();
-      if (phaseRef.current === 'play') narrationManager.speak(BATH_LINES.foamDone);
+      if (phaseRef.current === 'play') narrationManager.enqueue(BATH_LINES.foamDone, 250);
     }
   }, []);
 
@@ -181,14 +182,14 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     }
   };
 
-  // ---------- 도착 → 시범 → 놀이 ----------
+  // ---------- 도착 → 시범 → 놀이 (진행 대사는 enqueue로 앞 대사 잘림 방지 #78) ----------
   useEffect(() => {
     narrationManager.speak(BATH_LINES.arrive);
-    later(() => narrationManager.speak(BATH_LINES.askWash), 2600);
+    later(() => narrationManager.enqueue(BATH_LINES.askWash, 200), 2600);
     later(() => {
       if (progressRef.current.demoSeen) {
         setPhase('play');
-        narrationManager.speak(BATH_LINES.request);
+        narrationManager.enqueue(BATH_LINES.request, 200);
       } else {
         setPhase('demo');
       }
@@ -197,7 +198,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
 
   useEffect(() => {
     if (phase !== 'demo') return;
-    narrationManager.speak(BATH_LINES.demo);
+    narrationManager.enqueue(BATH_LINES.demo, 200);
     const pts = [
       { x: 35, y: 38 }, { x: 58, y: 34 }, { x: 45, y: 46 }, { x: 68, y: 42 },
     ];
@@ -212,7 +213,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
       progressRef.current = { ...progressRef.current, demoSeen: true };
       writeBathProgress(progressRef.current);
       setPhase('play');
-      narrationManager.speak(BATH_LINES.yourTurn);
+      narrationManager.enqueue(BATH_LINES.yourTurn, 200);
     }, 4200);
   }, [phase, later, addFoam]);
 
@@ -223,12 +224,12 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     setHintTarget(null);
     later(() => {
       soundEngine.playCelebration();
-      narrationManager.speak(BATH_LINES.clean);
+      narrationManager.enqueue(BATH_LINES.clean, 250);
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBathProgress(progressRef.current);
     }, 400);
     later(() => {
-      narrationManager.speak(BATH_LINES.toVillage);
+      narrationManager.enqueue(BATH_LINES.toVillage, 300);
       triggerLumaThankYou();
     }, 4200);
     later(() => onGoHome(), 9500);
@@ -243,7 +244,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     idleRef.current.push(
       window.setTimeout(() => setHintTarget(stepRef.current === 0 ? 'dungsil' : 'shower'), IDLE_HINT_MS),
       window.setTimeout(() => {
-        narrationManager.speak(BATH_LINES.together);
+        narrationManager.enqueue(BATH_LINES.together, 200);
         if (stepRef.current === 0) {
           [[30, 38], [62, 36], [46, 46]].forEach(([x, y], i) => later(() => addFoam(x, y), i * 350));
         } else {

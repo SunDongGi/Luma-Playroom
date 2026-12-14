@@ -144,6 +144,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       idleTimersRef.current.forEach((t) => window.clearTimeout(t));
+      narrationManager.stop();
     };
   }, []);
 
@@ -205,14 +206,14 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     }
   }, [requestCount, requestShown, triggerLumaEcho]);
 
-  // ---------- 도착 → 시범 → 놀이 ----------
+  // ---------- 도착 → 시범 → 놀이 (진행 대사는 enqueue로 앞 대사 잘림 방지 #78) ----------
   useEffect(() => {
     narrationManager.speak(BAKERY_LINES.arrive);
-    later(() => narrationManager.speak(BAKERY_LINES.letsBake), 2600);
+    later(() => narrationManager.enqueue(BAKERY_LINES.letsBake, 200), 2600);
     later(() => {
       if (progressRef.current.demoSeen) {
         setPhase('play');
-        narrationManager.speak(BAKERY_LINES.yourTurn);
+        narrationManager.enqueue(BAKERY_LINES.yourTurn, 200);
       } else {
         setPhase('demo');
       }
@@ -221,7 +222,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
 
   useEffect(() => {
     if (phase !== 'demo') return;
-    narrationManager.speak(BAKERY_LINES.demo);
+    narrationManager.enqueue(BAKERY_LINES.demo, 200);
     setDemoHand({ left: '50%', top: '14%' });
     later(() => addTopping('strawberry', true), 1100);
     later(() => setDemoHand({ left: '58%', top: '14%' }), 1500);
@@ -233,7 +234,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       progressRef.current = { ...progressRef.current, demoSeen: true };
       writeBakeryProgress(progressRef.current);
       setPhase('play');
-      narrationManager.speak(BAKERY_LINES.yourTurn);
+      narrationManager.enqueue(BAKERY_LINES.yourTurn, 200);
     }, 5600);
   }, [phase, later, addTopping, bake]);
 
@@ -244,7 +245,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     const id = later(() => {
       setRequestShown(true);
       soundEngine.playSparkle();
-      narrationManager.speak(BAKERY_LINES[`request${requestCount}`]);
+      narrationManager.enqueue(BAKERY_LINES[`request${requestCount}`], 250);
     }, 1400);
     return () => window.clearTimeout(id);
   }, [phase, tray.length, requestShown, requestCount, later]);
@@ -256,12 +257,12 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     setHintTarget(null);
     later(() => {
       soundEngine.playCelebration();
-      narrationManager.speak(BAKERY_LINES.thanks);
+      narrationManager.enqueue(BAKERY_LINES.thanks, 250);
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBakeryProgress(progressRef.current);
     }, 600);
     later(() => {
-      narrationManager.speak(BAKERY_LINES.toVillage);
+      narrationManager.enqueue(BAKERY_LINES.toVillage, 300);
       triggerLumaThankYou();
     }, 3600);
     later(() => onGoHome(), 9000);
@@ -280,7 +281,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
         if (requestShown && s.tray.length > 0) {
           setHintTarget('tray');
           setSlotGlow(true);
-          narrationManager.speak(BAKERY_LINES.oneMore);
+          narrationManager.enqueue(BAKERY_LINES.oneMore, 200);
         } else {
           setHintTarget(s.doughToppings.length === 0 ? 'topping' : 'oven');
         }
@@ -288,7 +289,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       window.setTimeout(() => {
         const s = stateRef.current;
         if (!requestShown) return;
-        narrationManager.speak(BAKERY_LINES.together);
+        narrationManager.enqueue(BAKERY_LINES.together, 200);
         if (s.tray.length > 0) giveBread(s.tray[0].key, true);
         else bake(true);
         armIdleRef.current();
