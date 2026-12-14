@@ -15,7 +15,7 @@ const PRECACHE_URLS = [
   "/assets/bg_home_far-Bve81BjO.webp",
   "/assets/bg_home_mid-Q5GnvMgx.webp",
   "/assets/bg_picnic_mid-CapwdvE2.webp",
-  "/assets/index-DDvpdiKV.js",
+  "/assets/index-Cc965Lg5.js",
   "/assets/index-DbxSqxL2.css",
   "/assets/luma_happy-B0b4VTet.webp",
   "/assets/luma_surprised-wKPe_69n.webp",
