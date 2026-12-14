@@ -287,6 +287,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
       // 91번: intro.enter 재생 중 2.2초 setTimeout+speak로 끊기던 버그 수정 → enqueue로 자연 연결
       narrationManager.speak(episode.scripts.intro.enter);
       if (episode.scripts.intro.enterFollowUp) {
+        // 앞 대사를 끊지 않도록 끝난 뒤 이어 붙인다(speak는 앞 대사를 멈춤)
         narrationManager.enqueue(episode.scripts.intro.enterFollowUp, 300);
       }
     } else if (currentStep === 'color_hunt') {
