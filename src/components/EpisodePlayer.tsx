@@ -284,30 +284,27 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
     if (currentStep === 'intro') {
       setIntroPetted(false);
+      // 91번: intro.enter 재생 중 2.2초 setTimeout+speak로 끊기던 버그 수정 → enqueue로 자연 연결
       narrationManager.speak(episode.scripts.intro.enter);
       if (episode.scripts.intro.enterFollowUp) {
-        timers.push(
-          window.setTimeout(() => {
-            narrationManager.speak(episode.scripts.intro.enterFollowUp!);
-          }, 2200)
-        );
+        narrationManager.enqueue(episode.scripts.intro.enterFollowUp, 300);
       }
     } else if (currentStep === 'color_hunt') {
       setRevealedAreas([]);
       setCollectedShards([]);
-      narrationManager.speak(episode.scripts.color_hunt.enter);
+      narrationManager.enqueue(episode.scripts.color_hunt.enter, 250);
     } else if (currentStep === 'wake_coloring') {
       setWakeHintPartIdx(0);
-      narrationManager.speak(episode.wakeColoringParts[0].promptLine);
+      narrationManager.enqueue(episode.wakeColoringParts[0].promptLine, 250);
     } else if (currentStep === 'play_wish') {
       setWateredFlowers([]);
       setActiveMiniGame(null);
       setFairyPos({ x: 50, y: 24 });
-      narrationManager.speak(episode.scripts.play_wish.enter);
+      narrationManager.enqueue(episode.scripts.play_wish.enter, 250);
     } else if (currentStep === 'build_house') {
       setHousePlaced(false);
       setFlowerbedRestored(false);
-      narrationManager.speak(episode.scripts.build_house.enter);
+      narrationManager.enqueue(episode.scripts.build_house.enter, 250);
     } else if (currentStep === 'bedtime_ending') {
       setIsNightSky(false);
       setBlanketCovered(false);
@@ -315,7 +312,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
       setShowEndingCard(false);
       setNapWoke(false);
       finishedToVillageRef.current = false;
-      narrationManager.speak(episode.scripts.bedtime_ending.enter);
+      narrationManager.enqueue(episode.scripts.bedtime_ending.enter, 250);
       timers.push(
         window.setTimeout(() => {
           setIsNightSky(true);
@@ -340,7 +337,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     setIsStepTransitioning(true); // 1→2 전환 중 입력 차단 (<= 3초)
     triggerTouchFeedback('harp', 2);
     setConfettiBurst((k) => k + 1);
-    narrationManager.speak(episode.scripts.intro.complete);
+    narrationManager.enqueue(episode.scripts.intro.complete, 200);
 
     window.setTimeout(() => {
       setMongsilMotion('idle');
@@ -379,7 +376,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
         if (next.length >= episode.colorHunt.spots.length) {
           setConfettiBurst((k) => k + 1);
           triggerTouchFeedback('celebrate');
-          narrationManager.speak(episode.scripts.color_hunt.complete);
+          narrationManager.enqueue(episode.scripts.color_hunt.complete, 200);
           window.setTimeout(() => {
             onAdvanceStep();
           }, 1200);
@@ -459,7 +456,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
 
     if (next.length >= 3) {
       triggerTouchFeedback('celebrate');
-      narrationManager.speak(episode.scripts.play_wish.complete);
+      narrationManager.enqueue(episode.scripts.play_wish.complete, 200);
     }
   };
 
@@ -586,7 +583,7 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     onSaveHouseDecoration(built);
     setFlowerbedRestored(true);
     setConfettiBurst((k) => k + 1);
-    narrationManager.speak(episode.scripts.build_house.complete);
+    narrationManager.enqueue(episode.scripts.build_house.complete, 200);
 
     window.setTimeout(() => {
       setMongsilMotion('idle');
@@ -613,16 +610,16 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
     setBlanketCovered(true);
     setIsNightSky(true);
     triggerTouchFeedback('harp', 1);
-    narrationManager.speak(episode.scripts.bedtime_ending.complete);
+    narrationManager.enqueue(episode.scripts.bedtime_ending.complete, 200);
+    if (episode.scripts.bedtime_ending.extraLine) {
+      narrationManager.enqueue(episode.scripts.bedtime_ending.extraLine, 300);
+    }
 
     window.setTimeout(() => {
       setNapWoke(true);
       setShowEndingCard(true);
       setShowNextTeaser(true);
       setConfettiBurst((k) => k + 1);
-      if (episode.scripts.bedtime_ending.extraLine) {
-        narrationManager.speak(episode.scripts.bedtime_ending.extraLine);
-      }
     }, 2400);
 
     window.setTimeout(() => {
@@ -687,9 +684,9 @@ export const EpisodePlayer: React.FC<EpisodePlayerProps> = ({
               onSaveFairyColoring(updatedArt);
               setWakeHintPartIdx(nextIdx);
               if (nextIdx < 3) {
-                narrationManager.speak(episode.wakeColoringParts[nextIdx].promptLine);
+                narrationManager.enqueue(episode.wakeColoringParts[nextIdx].promptLine, 200);
               } else {
-                narrationManager.speak(episode.scripts.wake_coloring.complete);
+                narrationManager.enqueue(episode.scripts.wake_coloring.complete, 200);
               }
             },
             onEpisodeComplete: (finalArt) => {
