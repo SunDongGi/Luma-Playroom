@@ -14,6 +14,7 @@ import { LightingOverlay } from '../quality/QualityBase';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
 import { LumaCharacter } from './LumaCharacter';
+import { BedtimeFlowOverlay, BedtimeStage } from './BedtimeFlowOverlay';
 import { LUMA_INTRO, LUMA_WORDS } from '../../content/village/luma';
 import { ColoringArtworkSvg } from '../ColoringTemplates';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
@@ -485,6 +486,24 @@ const BUILDINGS: Array<{ id: HubPlaceId; label: string; spot: Spot; Art: React.F
 
 const MONGSIL_HOME = { left: 40, bottom: 4 };
 const LUMA_FIRST_MET_KEY = 'luma_first_met_v1';
+const DEFAULT_YAWN_SECONDS = 12 * 60; // 기본 12분
+const DEFAULT_SNOOZE_SECONDS = 3 * 60; // '조금만 더' 1회 연장 3분
+
+let appSessionStartMs = Date.now();
+let bedtimeSnoozeUsed = false;
+
+function getYawnDelayMs(isSnooze: boolean): number {
+  if (typeof window !== 'undefined') {
+    const raw = new URLSearchParams(window.location.search).get('yawn');
+    if (raw) {
+      const sec = Number(raw);
+      if (Number.isFinite(sec) && sec > 0) {
+        return Math.max(1, sec) * 1000;
+      }
+    }
+  }
+  return (isSnooze ? DEFAULT_SNOOZE_SECONDS : DEFAULT_YAWN_SECONDS) * 1000;
+}
 
 function hasMetLuma(): boolean {
   try {
@@ -524,6 +543,8 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [lumaDropping, setLumaDropping] = useState(() => !hasMetLuma());
   const [lumaCelebrateKey, setLumaCelebrateKey] = useState(0);
   const [todayFriend] = useState<'muji' | 'dungsil'>(() => pickTodayFriend());
+  const [bedtimeStage, setBedtimeStage] = useState<BedtimeStage>('idle');
+  const [snoozeUsed, setSnoozeUsed] = useState<boolean>(() => bedtimeSnoozeUsed);
   const [replayShakeKey, setReplayShakeKey] = useState(0);
   const [shakeBuildingId, setShakeBuildingId] = useState<string | null>(null);
   const [reduced, setReduced] = useState(false);
@@ -537,6 +558,20 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     setReduced(mq.matches);
   }, []);
+
+  // 75번: 12분 뒤(또는 QA ?yawn=초) 허브에서 몽실 하품 트리거
+  useEffect(() => {
+    if (bedtimeStage !== 'idle') return;
+    const targetMs = getYawnDelayMs(snoozeUsed);
+    const elapsed = Date.now() - appSessionStartMs;
+    const remaining = Math.max(0, targetMs - elapsed);
+
+    const t = window.setTimeout(() => {
+      soundEngine.playMusicBoxNote(440, 0.12, 0.5);
+      setBedtimeStage('yawn');
+    }, remaining);
+    return () => window.clearTimeout(t);
+  }, [bedtimeStage, snoozeUsed]);
 
   // 첫 만남(localStorage 1회만): 루마가 하늘에서 반짝 떨어져 몽실 머리 위에 쿵 → luma-intro → luma-hello → (1초 뒤) luma-ko-hello
   // 이후 진입: 앱 실행당 1회 인사(greetBack → luma-hello)
@@ -898,6 +933,19 @@ export const VillageHub: React.FC<VillageHubProps> = ({
           <Settings className="w-8 h-8" />
         </button>
       </header>
+      {/* 75번: 12분 뒤 하품 → 잠자리 → 밤하늘 별 1개 끝 화면 */}
+      <BedtimeFlowOverlay
+        stage={bedtimeStage}
+        snoozeUsed={snoozeUsed}
+        onChooseSleep={() => setBedtimeStage('sleeping')}
+        onChooseMore={() => {
+          bedtimeSnoozeUsed = true;
+          appSessionStartMs = Date.now();
+          setSnoozeUsed(true);
+          setBedtimeStage('idle');
+        }}
+        onFinishToStarEnd={() => setBedtimeStage('star_end')}
+      />
     </div>
   );
 };
