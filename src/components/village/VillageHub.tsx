@@ -635,6 +635,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const guideEndTimerRef = useRef<number>(0);
   const guideActiveRef = useRef<boolean>(false);
   const lastGuideVoiceAtRef = useRef<number>(0);
+  const idleVoiceCountRef = useRef<number>(0);
   const guideCursorRef = useRef<number>(0);
 
   useEffect(() => {
@@ -713,12 +714,13 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     idleTimerRef.current = window.setTimeout(() => {
       if (narrationManager.getState().isSpeaking) return;
       const target = pickGuideTarget();
-      // 6초 무입력: 안내 건물 반짝 + 손가락 가이드 + 안내 대사(enqueue)
+      // 6초 무입력: 안내 건물 반짝 + 손가락 가이드 + 안내 대사(92번: 한 번 쉬는 동안 최대 2회까지만)
       guideActiveRef.current = true;
       setGuideTarget(target);
       setGuideHelpActive(false);
       const now = Date.now();
-      if (now - lastGuideVoiceAtRef.current > GUIDE_VOICE_GAP_MS) {
+      if (idleVoiceCountRef.current < 2 && now - lastGuideVoiceAtRef.current > GUIDE_VOICE_GAP_MS) {
+        idleVoiceCountRef.current += 1;
         lastGuideVoiceAtRef.current = now;
         narrationManager.enqueue(HUB_LINES[`guide_${target}`]);
       }
@@ -771,6 +773,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const handleAnyPointer = () => {
     soundEngine.unlock();
     guideActiveRef.current = false;
+    idleVoiceCountRef.current = 0;
     if (guideTarget) setGuideTarget(null);
     if (guideHelpActive) setGuideHelpActive(false);
     window.clearTimeout(helpTimerRef.current);
