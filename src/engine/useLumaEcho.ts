@@ -4,7 +4,7 @@
 // - 몽실 한국어 통역은 단어마다 한 판에 처음 1번만, 1초 뒤 재생.
 // - 기존 몽실 대사와 겹치지 않도록 narrationManager 큐(speakLumaEcho)를 사용한다.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LUMA_EXTRA, LUMA_WORDS } from '../content/village/luma';
 import { narrationManager } from './narrationManager';
 
@@ -45,7 +45,7 @@ export function useLumaEcho() {
    * @returns 실제로 메아리가 큐에 들어갔으면 true, 연속 3번 제한/쿨다운으로 스킵되었으면 false
    */
   const triggerEcho = useCallback(
-    (wordKey: LumaWordKey): boolean => {
+    (wordKey: LumaWordKey, opts?: { interrupt?: boolean }): boolean => {
       const word = LUMA_WORDS[wordKey];
       if (!word) return false;
 
@@ -68,7 +68,7 @@ export function useLumaEcho() {
       }
 
       narrationManager.speakLumaEcho(word, {
-        interrupt: false,
+        interrupt: opts?.interrupt ?? false,
         includeTranslation,
         translationDelayMs: 1000,
       });
@@ -91,10 +91,13 @@ export function useLumaEcho() {
     flashMood('happy', 1000);
   }, [flashMood]);
 
-  return {
-    mood,
-    celebrateKey,
-    triggerEcho,
-    triggerThankYou,
-  };
+  return useMemo(
+    () => ({
+      mood,
+      celebrateKey,
+      triggerEcho,
+      triggerThankYou,
+    }),
+    [mood, celebrateKey, triggerEcho, triggerThankYou]
+  );
 }

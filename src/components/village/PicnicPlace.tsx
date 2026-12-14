@@ -59,7 +59,12 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
   const [treeShake, setTreeShake] = useState(0);
   const [requestShown, setRequestShown] = useState(false);
   const [replayShake, setReplayShake] = useState(0);
-  const luma = useLumaEcho();
+  const {
+    mood: lumaMood,
+    celebrateKey: lumaCelebrateKey,
+    triggerEcho: triggerLumaEcho,
+    triggerThankYou: triggerLumaThankYou,
+  } = useLumaEcho();
   const [hint, setHint] = useState<'tree' | 'fruit' | null>(null);
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
   const [cheer, setCheer] = useState(0);
@@ -115,25 +120,38 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     setGround(groundRef.current);
     setBasket((b) => [...b, f]);
     if (!fromHelp) playLog.tap(`fruit_${f.color}`, 'picnic');
+    let echoed = false;
+    if (!fromHelp && phaseRef.current === 'play') {
+      // 메아리 타이밍(§77 ③): 루마가 먼저 즉시 말하고 몽실 대사가 뒤에 이어짐
+      if (f.color === 'red') {
+        echoed = triggerLumaEcho('red', { interrupt: true }) || triggerLumaEcho('apple', { interrupt: true });
+      } else {
+        echoed = triggerLumaEcho('apple', { interrupt: true });
+      }
+    }
     if (f.color === target && matchedRef.current < NEED) {
       matchedRef.current += 1;
       setMatched(matchedRef.current);
       setCheer((c) => c + 1);
       soundEngine.playHarpGlissando(matchedRef.current + 1);
-      if (phaseRef.current === 'play' && matchedRef.current < NEED) narrationManager.speak(PICNIC_LINES.match);
+      if (phaseRef.current === 'play' && matchedRef.current < NEED) {
+        if (echoed) {
+          narrationManager.enqueue(PICNIC_LINES.match, 300);
+        } else {
+          narrationManager.speak(PICNIC_LINES.match);
+        }
+      }
     } else {
       soundEngine.playBubblePop(2);
-      if (phaseRef.current === 'play' && Math.random() < 0.4) narrationManager.speak(PICNIC_LINES.yum);
-    }
-    if (!fromHelp && phaseRef.current === 'play') {
-      // 빨간 과일은 red 우선(연속 2회 제한 시 apple로 보완), 다른 색 과일은 apple
-      if (f.color === 'red') {
-        if (!luma.triggerEcho('red')) luma.triggerEcho('apple');
-      } else {
-        luma.triggerEcho('apple');
+      if (phaseRef.current === 'play' && Math.random() < 0.4) {
+        if (echoed) {
+          narrationManager.enqueue(PICNIC_LINES.yum, 300);
+        } else {
+          narrationManager.speak(PICNIC_LINES.yum);
+        }
       }
     }
-  }, [target, luma]);
+  }, [target, triggerLumaEcho]);
 
   // ---------- 도착 → 시범 → 놀이 ----------
   useEffect(() => {
@@ -191,10 +209,10 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
     }, 500);
     later(() => {
       narrationManager.speak(PICNIC_LINES.toVillage);
-      luma.triggerThankYou();
+      triggerLumaThankYou();
     }, 4000);
     later(() => onGoHome(), 9500);
-  }, [matched, phase, later, onGoHome, luma]);
+  }, [matched, phase, later, onGoHome, triggerLumaThankYou]);
 
   // 무입력 안내
   const armIdle = useCallback(() => {
@@ -350,8 +368,8 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
           <LumaCharacter
             wordKey="apple"
             placeId="picnic"
-            mood={luma.mood}
-            celebrateKey={luma.celebrateKey}
+            mood={lumaMood}
+            celebrateKey={lumaCelebrateKey}
           />
         </div>
         <MongsilArt className="w-full h-full pointer-events-none" />

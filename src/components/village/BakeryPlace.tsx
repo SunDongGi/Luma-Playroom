@@ -113,7 +113,12 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
   const [requestCount] = useState<1 | 2 | 3>(() => pickRequestCount(progressRef.current.completedCount));
   const [requestShown, setRequestShown] = useState(false);
   const [replayShake, setReplayShake] = useState(0);
-  const luma = useLumaEcho();
+  const {
+    mood: lumaMood,
+    celebrateKey: lumaCelebrateKey,
+    triggerEcho: triggerLumaEcho,
+    triggerThankYou: triggerLumaThankYou,
+  } = useLumaEcho();
   const [hintTarget, setHintTarget] = useState<'topping' | 'oven' | 'tray' | null>(null);
   const [slotGlow, setSlotGlow] = useState(false);
   const [dungsilHappy, setDungsilHappy] = useState(0);
@@ -168,11 +173,16 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       setDoughToppings([]);
       setBaking(false);
       if (!fromDemo && phaseRef.current === 'play') {
-        narrationManager.speak(BAKERY_LINES.baked);
-        luma.triggerEcho('bread');
+        // 메아리 타이밍(§77 ③): 루마가 먼저 즉시 말하고 몽실 대사가 뒤에 이어짐 (1.5초 이내)
+        const echoed = triggerLumaEcho('bread', { interrupt: true });
+        if (echoed) {
+          narrationManager.enqueue(BAKERY_LINES.baked, 300);
+        } else {
+          narrationManager.speak(BAKERY_LINES.baked);
+        }
       }
     }, 1300);
-  }, [later, luma]);
+  }, [later, triggerLumaEcho]);
 
   const giveBread = useCallback((key: number, fromHelp = false) => {
     const bread = stateRef.current.tray.find((b) => b.key === key);
@@ -191,9 +201,9 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     soundEngine.playHarpGlissando(stateRef.current.plate.length + 1);
     setMujiHappy((h) => h + 1);
     if (!fromHelp && phaseRef.current === 'play') {
-      luma.triggerEcho('yummy');
+      triggerLumaEcho('yummy', { interrupt: true });
     }
-  }, [requestCount, requestShown, luma]);
+  }, [requestCount, requestShown, triggerLumaEcho]);
 
   // ---------- 도착 → 시범 → 놀이 ----------
   useEffect(() => {
@@ -252,10 +262,10 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     }, 600);
     later(() => {
       narrationManager.speak(BAKERY_LINES.toVillage);
-      luma.triggerThankYou();
+      triggerLumaThankYou();
     }, 3600);
     later(() => onGoHome(), 9000);
-  }, [phase, plate.length, requestCount, later, onGoHome, luma]);
+  }, [phase, plate.length, requestCount, later, onGoHome, triggerLumaThankYou]);
 
   // ---------- 무입력 안내 (6초: 다음 할 곳 반짝 / 12초: 몽실이 같이) ----------
   const armIdle = useCallback(() => {
@@ -510,8 +520,8 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
           <LumaCharacter
             wordKey="bread"
             placeId="bakery"
-            mood={luma.mood}
-            celebrateKey={luma.celebrateKey}
+            mood={lumaMood}
+            celebrateKey={lumaCelebrateKey}
           />
         </div>
         <MongsilArt className="w-full h-full pointer-events-none" />

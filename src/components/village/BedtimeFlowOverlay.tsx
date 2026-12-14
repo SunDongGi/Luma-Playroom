@@ -150,7 +150,7 @@ export const BedtimeFlowOverlay: React.FC<BedtimeFlowOverlayProps> = ({
               <MongsilArt className="w-full h-full" />
             </motion.div>
 
-            {/* 재워 주기 버튼 (달+별 그림, 글자 없음, 88px) */}
+            {/* 재워 주기 버튼 (달+별 그림, 글자 없음, 108px >= 104px) */}
             <motion.button
               type="button"
               data-yawn-sleep="true"
@@ -161,12 +161,12 @@ export const BedtimeFlowOverlay: React.FC<BedtimeFlowOverlayProps> = ({
                 soundEngine.playHarpGlissando(2);
                 onChooseSleep();
               }}
-              className="w-[88px] h-[88px] rounded-full bg-[#3E3A6B] border-[4px] border-[#5B4558] text-[#FFE282] toy-btn-shadow flex items-center justify-center cursor-pointer"
+              className="w-[108px] h-[108px] rounded-full bg-[#3E3A6B] border-[4px] border-[#5B4558] text-[#FFE282] toy-btn-shadow flex items-center justify-center cursor-pointer"
             >
-              <Moon className="w-11 h-11 fill-[#FFE282]" />
+              <Moon className="w-12 h-12 fill-[#FFE282]" />
             </motion.button>
 
-            {/* 조금만 더 버튼 (해 그림, 1회만 표시, 글자 없음, 88px) */}
+            {/* 조금만 더 버튼 (해 그림, 1회만 표시, 글자 없음, 108px >= 104px) */}
             {!snoozeUsed && (
               <motion.button
                 type="button"
@@ -178,9 +178,9 @@ export const BedtimeFlowOverlay: React.FC<BedtimeFlowOverlayProps> = ({
                   soundEngine.playTap(4);
                   onChooseMore();
                 }}
-                className="w-[88px] h-[88px] rounded-full bg-[#FFE282] border-[4px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
+                className="w-[108px] h-[108px] rounded-full bg-[#FFE282] border-[4px] border-[#5B4558] text-[#5B4558] toy-btn-shadow flex items-center justify-center cursor-pointer"
               >
-                <Sun className="w-11 h-11 stroke-[2.5]" />
+                <Sun className="w-12 h-12 stroke-[2.5]" />
               </motion.button>
             )}
           </motion.div>

@@ -28,7 +28,7 @@ import { readBakeryProgress } from '../../content/village/bakery';
 
 const INK = '#5B4558';
 const VISITED_KEY = 'luma_playroom_hub_visited_v1';
-const IDLE_GUIDE_MS = 7000;
+const IDLE_GUIDE_MS = 6000;
 const GUIDE_VOICE_GAP_MS = 18000;
 
 let greetedThisAppSession = false;
@@ -620,13 +620,16 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
   const scheduleIdleGuide = useCallback(() => {
     window.clearTimeout(idleTimerRef.current);
+    // 대사 큐(첫 만남 통역 등)가 재생 중이면 끝난 뒤부터 6초 타이머를 시작해 통역 잘림 방지 (#77 ②)
+    if (narrationManager.getState().isSpeaking) return;
     idleTimerRef.current = window.setTimeout(() => {
+      if (narrationManager.getState().isSpeaking) return;
       const target = pickGuideTarget();
       setGuideTarget(target);
       const now = Date.now();
       if (now - lastGuideVoiceAtRef.current > GUIDE_VOICE_GAP_MS) {
         lastGuideVoiceAtRef.current = now;
-        narrationManager.speak(HUB_LINES[`guide_${target}`]);
+        narrationManager.enqueue(HUB_LINES[`guide_${target}`]);
       }
       window.clearTimeout(guideEndTimerRef.current);
       guideEndTimerRef.current = window.setTimeout(() => {
@@ -637,8 +640,20 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   }, [pickGuideTarget]);
 
   useEffect(() => {
-    scheduleIdleGuide();
+    let wasSpeaking = narrationManager.getState().isSpeaking;
+    if (!wasSpeaking) {
+      scheduleIdleGuide();
+    }
+    const unsub = narrationManager.subscribe((state) => {
+      if (state.isSpeaking) {
+        window.clearTimeout(idleTimerRef.current);
+      } else if (wasSpeaking && !state.isSpeaking) {
+        scheduleIdleGuide();
+      }
+      wasSpeaking = state.isSpeaking;
+    });
     return () => {
+      unsub();
       window.clearTimeout(idleTimerRef.current);
       window.clearTimeout(guideEndTimerRef.current);
     };

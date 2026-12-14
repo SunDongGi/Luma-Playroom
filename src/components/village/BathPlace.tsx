@@ -62,7 +62,12 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
   const [duckHop, setDuckHop] = useState(0);
   const [hintTarget, setHintTarget] = useState<'dungsil' | 'shower' | null>(null);
   const [replayShake, setReplayShake] = useState(0);
-  const luma = useLumaEcho();
+  const {
+    mood: lumaMood,
+    celebrateKey: lumaCelebrateKey,
+    triggerEcho: triggerLumaEcho,
+    triggerThankYou: triggerLumaThankYou,
+  } = useLumaEcho();
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
 
   const foamIdRef = useRef(1);
@@ -116,7 +121,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     soundEngine.playHarpGlissando(4);
     if (!fromHelp) {
       playLog.tap('shower', 'bath');
-      if (phaseRef.current === 'play') luma.triggerEcho('splash');
+      if (phaseRef.current === 'play') triggerLumaEcho('splash', { interrupt: true });
     }
     later(() => {
       setShowering(false);
@@ -158,7 +163,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
     playLog.tap('dungsil_rub', 'bath');
-    luma.triggerEcho('bubble');
+    triggerLumaEcho('bubble');
   };
   const onRubMove = (e: React.PointerEvent) => {
     if (!palm.handlePointerMove(e)) return;
@@ -168,7 +173,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     rubRef.current = { active: true, x: e.clientX, y: e.clientY };
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
-    luma.triggerEcho('bubble');
+    triggerLumaEcho('bubble');
   };
   const onRubUp = (e: React.PointerEvent) => {
     if (palm.handlePointerEnd(e)) {
@@ -224,10 +229,10 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     }, 400);
     later(() => {
       narrationManager.speak(BATH_LINES.toVillage);
-      luma.triggerThankYou();
+      triggerLumaThankYou();
     }, 4200);
     later(() => onGoHome(), 9500);
-  }, [step, phase, later, onGoHome, luma]);
+  }, [step, phase, later, onGoHome, triggerLumaThankYou]);
 
   // 무입력 안내
   const armIdle = useCallback(() => {
@@ -439,8 +444,8 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
           <LumaCharacter
             wordKey="bubble"
             placeId="bath"
-            mood={luma.mood}
-            celebrateKey={luma.celebrateKey}
+            mood={lumaMood}
+            celebrateKey={lumaCelebrateKey}
           />
         </div>
         <MongsilArt className="w-full h-full pointer-events-none" />
