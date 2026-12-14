@@ -13,6 +13,8 @@ import bgHomeMid from '../../assets/backgrounds/bg_home_mid.webp';
 import { LightingOverlay } from '../quality/QualityBase';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
+import { LumaCharacter } from './LumaCharacter';
+import { LUMA_INTRO, LUMA_WORDS } from '../../content/village/luma';
 import { ColoringArtworkSvg } from '../ColoringTemplates';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { ColoredArtworkData } from '../../assets/themes/cloud-rainbow';
@@ -482,6 +484,29 @@ const BUILDINGS: Array<{ id: HubPlaceId; label: string; spot: Spot; Art: React.F
 ];
 
 const MONGSIL_HOME = { left: 40, bottom: 4 };
+const LUMA_FIRST_MET_KEY = 'luma_first_met_v1';
+
+function hasMetLuma(): boolean {
+  try {
+    return window.localStorage.getItem(LUMA_FIRST_MET_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markLumaMet(): void {
+  try {
+    window.localStorage.setItem(LUMA_FIRST_MET_KEY, '1');
+  } catch {
+    // 저장 불가 환경 무시
+  }
+}
+
+/** 허브 캐릭터 4명 금지 규칙(§15): 무지·둥실 중 그날 부탁하는 쪽 1명만 노출 */
+function pickTodayFriend(): 'muji' | 'dungsil' {
+  const day = new Date().getDate();
+  return day % 2 === 0 ? 'muji' : 'dungsil';
+}
 
 export const VillageHub: React.FC<VillageHubProps> = ({
   isMuted,
@@ -496,6 +521,9 @@ export const VillageHub: React.FC<VillageHubProps> = ({
   const [showRainbow, setShowRainbow] = useState(false);
   const [raining, setRaining] = useState(false);
   const [mongsilHopKey, setMongsilHopKey] = useState(0);
+  const [lumaDropping, setLumaDropping] = useState(() => !hasMetLuma());
+  const [lumaCelebrateKey, setLumaCelebrateKey] = useState(0);
+  const [todayFriend] = useState<'muji' | 'dungsil'>(() => pickTodayFriend());
   const [replayShakeKey, setReplayShakeKey] = useState(0);
   const [shakeBuildingId, setShakeBuildingId] = useState<string | null>(null);
   const [reduced, setReduced] = useState(false);
@@ -510,13 +538,41 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     setReduced(mq.matches);
   }, []);
 
-  // 첫 인사(앱 실행당 한 번만 — 놀이에서 돌아올 때마다 말하지 않음)
+  // 첫 만남(localStorage 1회만): 루마가 하늘에서 반짝 떨어져 몽실 머리 위에 쿵 → luma-intro → luma-hello → (1초 뒤) luma-ko-hello
+  // 이후 진입: 앱 실행당 1회 인사(greetBack → luma-hello)
   useEffect(() => {
     if (greetedThisAppSession) return;
     greetedThisAppSession = true;
+    const isFirstLumaMeet = !hasMetLuma();
+
     const t = window.setTimeout(() => {
-      narrationManager.speak(readVisited().length === 0 ? HUB_LINES.greetFirst : HUB_LINES.greetBack);
-    }, 600);
+      if (isFirstLumaMeet) {
+        markLumaMet();
+        soundEngine.playHarpGlissando(2);
+        setLumaDropping(true);
+        setLumaCelebrateKey((k) => k + 1);
+        window.setTimeout(() => setLumaDropping(false), 1300);
+        narrationManager.speakSequence([
+          LUMA_INTRO,
+          {
+            line: { id: LUMA_WORDS.hello.id, speaker: 'luma', text: LUMA_WORDS.hello.en },
+            delayMs: 300,
+          },
+          {
+            line: { id: LUMA_WORDS.hello.koId, speaker: 'fairy', text: LUMA_WORDS.hello.ko },
+            delayMs: 1000,
+          },
+        ]);
+      } else {
+        narrationManager.speakSequence([
+          readVisited().length === 0 ? HUB_LINES.greetFirst : HUB_LINES.greetBack,
+          {
+            line: { id: LUMA_WORDS.hello.id, speaker: 'luma', text: LUMA_WORDS.hello.en },
+            delayMs: 250,
+          },
+        ]);
+      }
+    }, 550);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -644,18 +700,20 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       <ReactiveProp id="cloud_b" ariaLabel="작은 구름" verb="wobble" secondaryVerb="bounce" material="cloud" noShadow
         className="z-[2]" style={{ left: '68%', top: '9%', width: '9%', aspectRatio: '12 / 7' }}
         render={(s) => <CloudArt s={s} />} onReact={handlePropReact} />
-      <ReactiveProp id="dungsil" ariaLabel="둥실" verb="bounce" secondaryVerb="wobble" material="water" noShadow
-        className="z-[2]" style={{ left: '45%', top: '13%', width: '10%', aspectRatio: '220 / 200' }}
-        render={() => (
-          <motion.div
-            className="w-full h-full"
-            animate={reduced ? undefined : { y: [0, -6, 0] }}
-            transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <DungsilArt raining={raining} />
-          </motion.div>
-        )}
-        onReact={handlePropReact} />
+      {todayFriend === 'dungsil' && (
+        <ReactiveProp id="dungsil" ariaLabel="둥실" verb="bounce" secondaryVerb="wobble" material="water" noShadow
+          className="z-[2]" style={{ left: '45%', top: '13%', width: '10%', aspectRatio: '220 / 200' }}
+          render={() => (
+            <motion.div
+              className="w-full h-full"
+              animate={reduced ? undefined : { y: [0, -6, 0] }}
+              transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+            >
+              <DungsilArt raining={raining} />
+            </motion.div>
+          )}
+          onReact={handlePropReact} />
+      )}
 
       {/* 건물(입구) */}
       {BUILDINGS.map(({ id, label, spot, Art }) => {
@@ -739,47 +797,62 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       <ReactiveProp id="pond" ariaLabel="연못" verb="bounce" material="water" noShadow
         className="z-[4]" style={{ left: '62%', bottom: '3%', width: '14%', aspectRatio: '160 / 70' }}
         render={(s) => <PondArt s={s} />} onReact={handlePropReact} />
-      <ReactiveProp id="muji" ariaLabel="무지" verb="bounce" secondaryVerb="wobble" material="candy"
-        className="z-[5]" style={{ left: '86%', bottom: '3%', width: '11%', aspectRatio: '220 / 200' }}
-        render={() => <MujiArt />} onReact={handlePropReact} />
+      {todayFriend === 'muji' && (
+        <ReactiveProp id="muji" ariaLabel="무지" verb="bounce" secondaryVerb="wobble" material="candy"
+          className="z-[5]" style={{ left: '86%', bottom: '3%', width: '11%', aspectRatio: '220 / 200' }}
+          render={() => <MujiArt />} onReact={handlePropReact} />
+      )}
 
-      {/* 몽실(아이가 칠한 색 그대로) — 무입력 시 안 가 본 곳 앞으로 날아가 안내 */}
-      <motion.button
-        type="button"
-        aria-label="몽실"
-        data-hub-mongsil="true"
-        className="absolute z-[6] bg-transparent border-0 p-0 cursor-pointer touch-manipulation"
-        style={{ width: '13%', aspectRatio: '1', WebkitTapHighlightColor: 'transparent' }}
+      {/* 몽실(+머리 위 루마 1덩어리) — 무입력 시 안 가 본 곳 앞으로 날아가 안내 */}
+      <motion.div
+        data-hub-mongsil-group="true"
+        className="absolute z-[6]"
+        style={{ width: '13%', aspectRatio: '1' }}
         animate={{ left: `${mongsilPos.left}%`, bottom: `${mongsilPos.bottom}%` }}
         transition={{ type: 'spring', stiffness: 60, damping: 14 }}
-        onClick={() => {
-          setMongsilHopKey((k) => k + 1);
-          soundEngine.playSparkle(4);
-          playLog.tap('mongsil', 'hub');
-          narrationManager.speak(HUB_LINES.mongsilGiggle);
-        }}
       >
-        <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[60%] h-[8%] rounded-full" style={{ backgroundColor: 'rgba(91,69,88,0.15)' }} />
-        <motion.div
-          key={mongsilHopKey}
-          className="w-full h-full"
-          initial={mongsilHopKey ? { y: 0, scaleX: 1.1, scaleY: 0.88 } : false}
-          animate={reduced ? undefined : { y: [0, -18, 0], scaleX: [1, 0.96, 1], scaleY: [1, 1.05, 1] }}
-          transition={reduced ? undefined : mongsilHopKey ? { duration: 0.5 } : { duration: 3, repeat: Infinity, ease: 'easeInOut' }}
-          style={{ transformOrigin: '50% 90%' }}
+        <LumaCharacter
+          wordKey="hello"
+          placeId="hub"
+          dropping={lumaDropping}
+          celebrateKey={lumaCelebrateKey}
+          mood={lumaDropping ? 'surprised' : 'happy'}
+        />
+        <button
+          type="button"
+          aria-label="몽실"
+          data-hub-mongsil="true"
+          className="relative w-full h-full bg-transparent border-0 p-0 cursor-pointer touch-manipulation"
+          style={{ WebkitTapHighlightColor: 'transparent' }}
+          onClick={() => {
+            setMongsilHopKey((k) => k + 1);
+            soundEngine.playSparkle(4);
+            playLog.tap('mongsil', 'hub');
+            narrationManager.speak(HUB_LINES.mongsilGiggle);
+          }}
         >
-          {mongsilArtwork ? (
-            <ColoringArtworkSvg
-              templateId={mongsilArtwork.templateId}
-              fills={mongsilArtwork.fills}
-              strokesByRegion={mongsilArtwork.strokesByRegion}
-              animated
-            />
-          ) : (
-            <MongsilArt />
-          )}
-        </motion.div>
-      </motion.button>
+          <span aria-hidden="true" className="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-[2%] w-[60%] h-[8%] rounded-full" style={{ backgroundColor: 'rgba(91,69,88,0.15)' }} />
+          <motion.div
+            key={mongsilHopKey}
+            className="w-full h-full"
+            initial={mongsilHopKey ? { y: 0, scaleX: 1.1, scaleY: 0.88 } : false}
+            animate={reduced ? undefined : { y: [0, -18, 0], scaleX: [1, 0.96, 1], scaleY: [1, 1.05, 1] }}
+            transition={reduced ? undefined : mongsilHopKey ? { duration: 0.5 } : { duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+            style={{ transformOrigin: '50% 90%' }}
+          >
+            {mongsilArtwork ? (
+              <ColoringArtworkSvg
+                templateId={mongsilArtwork.templateId}
+                fills={mongsilArtwork.fills}
+                strokesByRegion={mongsilArtwork.strokesByRegion}
+                animated
+              />
+            ) : (
+              <MongsilArt />
+            )}
+          </motion.div>
+        </button>
+      </motion.div>
 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[7]">
         <LightingOverlay preset="morning" />
