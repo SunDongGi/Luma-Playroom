@@ -6,6 +6,8 @@ import { Castle, Home } from 'lucide-react';
 import { MongsilArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
+import { LumaCharacter } from './LumaCharacter';
+import { useLumaEcho } from '../../engine/useLumaEcho';
 import { soundEngine } from '../../utils/soundEngine';
 import { usePalmRejection } from '../../engine/usePalmRejection';
 import { narrationManager } from '../../engine/narrationManager';
@@ -60,6 +62,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
   const [duckHop, setDuckHop] = useState(0);
   const [hintTarget, setHintTarget] = useState<'dungsil' | 'shower' | null>(null);
   const [replayShake, setReplayShake] = useState(0);
+  const luma = useLumaEcho();
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
 
   const foamIdRef = useRef(1);
@@ -111,7 +114,10 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     if (showering) return;
     setShowering(true);
     soundEngine.playHarpGlissando(4);
-    if (!fromHelp) playLog.tap('shower', 'bath');
+    if (!fromHelp) {
+      playLog.tap('shower', 'bath');
+      if (phaseRef.current === 'play') luma.triggerEcho('splash');
+    }
     later(() => {
       setShowering(false);
       setFoam([]);
@@ -152,6 +158,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
     playLog.tap('dungsil_rub', 'bath');
+    luma.triggerEcho('bubble');
   };
   const onRubMove = (e: React.PointerEvent) => {
     if (!palm.handlePointerMove(e)) return;
@@ -161,6 +168,7 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
     rubRef.current = { active: true, x: e.clientX, y: e.clientY };
     const p = pointToBox(e.clientX, e.clientY);
     addFoam(p.x, p.y);
+    luma.triggerEcho('bubble');
   };
   const onRubUp = (e: React.PointerEvent) => {
     if (palm.handlePointerEnd(e)) {
@@ -214,9 +222,12 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBathProgress(progressRef.current);
     }, 400);
-    later(() => narrationManager.speak(BATH_LINES.toVillage), 4200);
+    later(() => {
+      narrationManager.speak(BATH_LINES.toVillage);
+      luma.triggerThankYou();
+    }, 4200);
     later(() => onGoHome(), 9500);
-  }, [step, phase, later, onGoHome]);
+  }, [step, phase, later, onGoHome, luma]);
 
   // 무입력 안내
   const armIdle = useCallback(() => {
@@ -418,13 +429,21 @@ export const BathPlace: React.FC<BathPlaceProps> = ({ onGoHome }) => {
         </svg>
       </motion.button>
 
-      {/* 몽실 */}
+      {/* 몽실 + 머리 위 루마 */}
       <motion.div
         animate={{ y: [0, -10, 0] }}
         transition={{ duration: 2.2, repeat: Infinity }}
         className="pointer-events-none absolute z-10 left-[81%] top-[56%] w-[13%] aspect-square"
       >
-        <MongsilArt className="w-full h-full" />
+        <div className="pointer-events-auto">
+          <LumaCharacter
+            wordKey="bubble"
+            placeId="bath"
+            mood={luma.mood}
+            celebrateKey={luma.celebrateKey}
+          />
+        </div>
+        <MongsilArt className="w-full h-full pointer-events-none" />
       </motion.div>
 
       {/* 순서 생각풍선: 거품 → 물 (그림만) */}

@@ -7,6 +7,8 @@ import bgBakeryMid from '../../assets/backgrounds/bg_bakery_mid.webp';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
+import { LumaCharacter } from './LumaCharacter';
+import { useLumaEcho } from '../../engine/useLumaEcho';
 import { soundEngine } from '../../utils/soundEngine';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
@@ -111,6 +113,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
   const [requestCount] = useState<1 | 2 | 3>(() => pickRequestCount(progressRef.current.completedCount));
   const [requestShown, setRequestShown] = useState(false);
   const [replayShake, setReplayShake] = useState(0);
+  const luma = useLumaEcho();
   const [hintTarget, setHintTarget] = useState<'topping' | 'oven' | 'tray' | null>(null);
   const [slotGlow, setSlotGlow] = useState(false);
   const [dungsilHappy, setDungsilHappy] = useState(0);
@@ -164,9 +167,12 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       setTray((prev) => [...prev, bread].slice(-MAX_TRAY));
       setDoughToppings([]);
       setBaking(false);
-      if (!fromDemo && phaseRef.current === 'play') narrationManager.speak(BAKERY_LINES.baked);
+      if (!fromDemo && phaseRef.current === 'play') {
+        narrationManager.speak(BAKERY_LINES.baked);
+        luma.triggerEcho('bread');
+      }
     }, 1300);
-  }, [later]);
+  }, [later, luma]);
 
   const giveBread = useCallback((key: number, fromHelp = false) => {
     const bread = stateRef.current.tray.find((b) => b.key === key);
@@ -184,7 +190,10 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
     setSlotGlow(false);
     soundEngine.playHarpGlissando(stateRef.current.plate.length + 1);
     setMujiHappy((h) => h + 1);
-  }, [requestCount, requestShown]);
+    if (!fromHelp && phaseRef.current === 'play') {
+      luma.triggerEcho('yummy');
+    }
+  }, [requestCount, requestShown, luma]);
 
   // ---------- 도착 → 시범 → 놀이 ----------
   useEffect(() => {
@@ -241,9 +250,12 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writeBakeryProgress(progressRef.current);
     }, 600);
-    later(() => narrationManager.speak(BAKERY_LINES.toVillage), 3600);
+    later(() => {
+      narrationManager.speak(BAKERY_LINES.toVillage);
+      luma.triggerThankYou();
+    }, 3600);
     later(() => onGoHome(), 9000);
-  }, [phase, plate.length, requestCount, later, onGoHome]);
+  }, [phase, plate.length, requestCount, later, onGoHome, luma]);
 
   // ---------- 무입력 안내 (6초: 다음 할 곳 반짝 / 12초: 몽실이 같이) ----------
   const armIdle = useCallback(() => {
@@ -488,13 +500,21 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
         <DungsilArt className="w-full h-full" />
       </motion.div>
 
-      {/* 몽실 (작업대 옆) */}
+      {/* 몽실 + 머리 위 루마 (작업대 옆) */}
       <motion.div
         animate={{ y: [0, -10, 0] }}
         transition={{ duration: 2.2, repeat: Infinity }}
         className="pointer-events-none absolute z-10 left-[26%] top-[40%] w-[12%] aspect-square"
       >
-        <MongsilArt className="w-full h-full" />
+        <div className="pointer-events-auto">
+          <LumaCharacter
+            wordKey="bread"
+            placeId="bakery"
+            mood={luma.mood}
+            celebrateKey={luma.celebrateKey}
+          />
+        </div>
+        <MongsilArt className="w-full h-full pointer-events-none" />
       </motion.div>
 
       {/* 시범 손 */}

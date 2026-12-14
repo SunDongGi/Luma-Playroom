@@ -7,6 +7,8 @@ import bgPicnic from '../../assets/backgrounds/bg_picnic_mid.webp';
 import { MongsilArt, MujiArt, DungsilArt } from '../../ep02/art/Ep02Characters';
 import { FingerGuideHint } from '../FingerGuideHint';
 import { ReplayVoiceButton } from './ReplayVoiceButton';
+import { LumaCharacter } from './LumaCharacter';
+import { useLumaEcho } from '../../engine/useLumaEcho';
 import { soundEngine } from '../../utils/soundEngine';
 import { narrationManager } from '../../engine/narrationManager';
 import { playLog } from '../../engine/playLog';
@@ -57,6 +59,7 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
   const [treeShake, setTreeShake] = useState(0);
   const [requestShown, setRequestShown] = useState(false);
   const [replayShake, setReplayShake] = useState(0);
+  const luma = useLumaEcho();
   const [hint, setHint] = useState<'tree' | 'fruit' | null>(null);
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
   const [cheer, setCheer] = useState(0);
@@ -122,7 +125,15 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       soundEngine.playBubblePop(2);
       if (phaseRef.current === 'play' && Math.random() < 0.4) narrationManager.speak(PICNIC_LINES.yum);
     }
-  }, [target]);
+    if (!fromHelp && phaseRef.current === 'play') {
+      // 빨간 과일은 red 우선(연속 2회 제한 시 apple로 보완), 다른 색 과일은 apple
+      if (f.color === 'red') {
+        if (!luma.triggerEcho('red')) luma.triggerEcho('apple');
+      } else {
+        luma.triggerEcho('apple');
+      }
+    }
+  }, [target, luma]);
 
   // ---------- 도착 → 시범 → 놀이 ----------
   useEffect(() => {
@@ -178,9 +189,12 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
       progressRef.current = { ...progressRef.current, completedCount: progressRef.current.completedCount + 1 };
       writePicnicProgress(progressRef.current);
     }, 500);
-    later(() => narrationManager.speak(PICNIC_LINES.toVillage), 4000);
+    later(() => {
+      narrationManager.speak(PICNIC_LINES.toVillage);
+      luma.triggerThankYou();
+    }, 4000);
     later(() => onGoHome(), 9500);
-  }, [matched, phase, later, onGoHome]);
+  }, [matched, phase, later, onGoHome, luma]);
 
   // 무입력 안내
   const armIdle = useCallback(() => {
@@ -332,7 +346,15 @@ export const PicnicPlace: React.FC<PicnicPlaceProps> = ({ onGoHome }) => {
         transition={{ duration: 2.2, repeat: Infinity }}
         className="pointer-events-none absolute z-10 left-[38%] top-[52%] w-[11%] aspect-square"
       >
-        <MongsilArt className="w-full h-full" />
+        <div className="pointer-events-auto">
+          <LumaCharacter
+            wordKey="apple"
+            placeId="picnic"
+            mood={luma.mood}
+            celebrateKey={luma.celebrateKey}
+          />
+        </div>
+        <MongsilArt className="w-full h-full pointer-events-none" />
       </motion.div>
 
       {/* 무지의 색 부탁: 같은 색 과일 빈자리 2개 */}
