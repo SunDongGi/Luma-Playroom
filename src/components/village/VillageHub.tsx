@@ -175,10 +175,21 @@ const ToyShopArt: React.FC<BuildingArtProps> = ({ open, reduced }) => (
   </svg>
 );
 
+const MINI_TOPPING_COLOR: Record<string, string> = {
+  strawberry: '#FF6F91',
+  choco: '#8B5E3C',
+  sprinkle: '#FFD84A',
+  blueberry: '#6C8EF5',
+  cream: '#FFFFFF',
+  banana: '#FFE07A',
+};
+
 const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
-  const lit = readBakeryProgress().completedCount > 0;
+  const progress = readBakeryProgress();
+  const lit = progress.completedCount > 0 || progress.showcaseBreads.length > 0;
+  const windowBreads = progress.showcaseBreads.slice(-3);
   return (
-    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible">
+    <svg viewBox="0 0 200 200" className="w-full h-full overflow-visible" data-hub-bakery-breads={windowBreads.length}>
       {/* 구름 지붕 */}
       <path d="M24 78 Q18 50 46 46 Q54 22 82 30 Q100 12 122 28 Q152 22 158 48 Q186 52 176 78 Z" fill="#FFFFFF" stroke={INK} strokeWidth="5" strokeLinejoin="round" />
       <rect x="34" y="76" width="132" height="112" rx="14" fill="#FFE3D3" stroke={INK} strokeWidth="5" />
@@ -186,14 +197,39 @@ const BakeryArt: React.FC<BuildingArtProps> = ({ open, reduced }) => {
       <motion.g animate={reduced ? undefined : { rotate: [-4, 4, -4] }} transition={{ duration: 2.4, repeat: Infinity }} style={{ transformOrigin: '100px 60px' }}>
         <path d="M74 64 Q70 46 86 44 Q90 34 100 38 Q112 32 118 44 Q132 46 126 64 Z" fill="#F6C98B" stroke={INK} strokeWidth="4" />
       </motion.g>
-      {/* 창(미리보기: 오븐 불빛이 깜빡, 다녀오면 더 밝게) */}
+      {/* 창(미리보기: 오븐 불빛 + 83번 만든 빵 최대 3개 진열 표시) */}
       <rect x="46" y="100" width="62" height="48" rx="10" fill={lit ? '#FFE9A8' : '#FFF4E0'} stroke={INK} strokeWidth="4" />
-      <motion.circle
-        cx="77" cy="124" r="12" fill="#FFB52E"
-        animate={reduced ? undefined : { opacity: lit ? [0.7, 1, 0.7] : [0.25, 0.6, 0.25], scale: [0.9, 1.1, 0.9] }}
-        transition={{ duration: 1.6, repeat: Infinity }}
-        style={{ transformOrigin: '77px 124px' }}
-      />
+      {windowBreads.length === 0 ? (
+        <motion.circle
+          cx="77" cy="124" r="12" fill="#FFB52E"
+          animate={reduced ? undefined : { opacity: lit ? [0.7, 1, 0.7] : [0.25, 0.6, 0.25], scale: [0.9, 1.1, 0.9] }}
+          transition={{ duration: 1.6, repeat: Infinity }}
+          style={{ transformOrigin: '77px 124px' }}
+        />
+      ) : (
+        <g>
+          {/* 창문 진열 선반 */}
+          <line x1="50" y1="138" x2="104" y2="138" stroke="#D9A87E" strokeWidth="3" strokeLinecap="round" />
+          {windowBreads.map((b, idx) => {
+            const spacing = windowBreads.length === 1 ? 0 : windowBreads.length === 2 ? 20 : 17;
+            const startX = 77 - ((windowBreads.length - 1) * spacing) / 2;
+            const cx = startX + idx * spacing;
+            const dotColor = b.toppings[0] ? MINI_TOPPING_COLOR[b.toppings[0]] ?? '#FF6F91' : '#FFE0B2';
+            return (
+              <g key={idx} transform={`translate(${cx}, 130)`}>
+                <path
+                  d="M-8 6 Q-9 -3 -3 -4 Q0 -8 4 -4 Q9 -3 8 6 Z"
+                  fill="#F6C98B"
+                  stroke={INK}
+                  strokeWidth="2.2"
+                  strokeLinejoin="round"
+                />
+                <circle cx="0" cy="-1" r="2.6" fill={dotColor} />
+              </g>
+            );
+          })}
+        </g>
+      )}
       <rect x="122" y="124" width="34" height="64" rx="10" fill="#FF9BB8" stroke={INK} strokeWidth="4" />
       <motion.rect
         x="122" y="124" width="34" height="64" rx="10" fill="#FFD6E6" stroke={INK} strokeWidth="4"

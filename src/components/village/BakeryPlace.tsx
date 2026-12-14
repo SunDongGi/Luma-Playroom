@@ -106,7 +106,13 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
   const progressRef = useRef(readBakeryProgress());
   const [phase, setPhase] = useState<Phase>('arrive');
   const [doughToppings, setDoughToppings] = useState<ToppingId[]>([]);
-  const [tray, setTray] = useState<Bread[]>([]);
+  // 83번 흔적 저장: 이전 방문에서 아이가 만든 최근 빵이 진열대에 그대로 남아 있음
+  const [tray, setTray] = useState<Bread[]>(() =>
+    progressRef.current.showcaseBreads.slice(-MAX_TRAY).map((b, idx) => ({
+      key: idx + 1,
+      toppings: b.toppings,
+    }))
+  );
   const [plate, setPlate] = useState<Bread[]>([]);
   const [baking, setBaking] = useState(false);
   const [doughSquish, setDoughSquish] = useState(0);
@@ -125,7 +131,7 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
   const [demoHand, setDemoHand] = useState<{ left: string; top: string } | null>(null);
   const [mujiHappy, setMujiHappy] = useState(0);
 
-  const breadKeyRef = useRef(1);
+  const breadKeyRef = useRef(progressRef.current.showcaseBreads.length + 1);
   const timersRef = useRef<number[]>([]);
   const idleTimersRef = useRef<number[]>([]);
   const phaseRef = useRef<Phase>('arrive');
@@ -171,6 +177,12 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       // 진열대가 넘치면 제일 오래된 빵은 둥실이가 냠냠 (버리지 않음)
       if (stateRef.current.tray.length + 1 > MAX_TRAY) setDungsilHappy((h) => h + 1);
       setTray((prev) => [...prev, bread].slice(-MAX_TRAY));
+      // 83번 흔적 저장: 아이가 직접 구운 빵을 최근 진열대(localStorage)에 보존
+      if (!fromDemo) {
+        const nextShowcase = [...progressRef.current.showcaseBreads, { toppings }].slice(-MAX_TRAY);
+        progressRef.current = { ...progressRef.current, showcaseBreads: nextShowcase };
+        writeBakeryProgress(progressRef.current);
+      }
       setDoughToppings([]);
       setBaking(false);
       if (!fromDemo && phaseRef.current === 'play') {
@@ -424,7 +436,10 @@ export const BakeryPlace: React.FC<BakeryPlaceProps> = ({ onGoHome }) => {
       </motion.button>
 
       {/* 진열대 위 구운 빵 (탭하면 무지에게) */}
-      <div className="absolute z-20 left-[4%] right-[30%] bottom-[3%] flex justify-center gap-3">
+      <div
+        data-bakery-tray-count={tray.length}
+        className="absolute z-20 left-[4%] right-[30%] bottom-[3%] flex justify-center gap-3"
+      >
         <AnimatePresence>
           {tray.map((b, i) => (
             <motion.button

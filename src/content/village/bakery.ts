@@ -29,29 +29,61 @@ export const BAKERY_LINES: Record<string, NarrationLine> = {
 };
 
 const STORAGE_KEY = 'luma_playroom_bakery_v1';
+export const MAX_SHOWCASE_BREADS = 5;
+
+const VALID_TOPPING_SET = new Set<string>(TOPPINGS.map((t) => t.id));
+
+export interface SavedBread {
+  toppings: ToppingId[];
+}
 
 export interface BakeryProgress {
   demoSeen: boolean;
   completedCount: number;
+  /** 83번 흔적 저장: 아이가 만든 최근 빵 목록 (최대 5개, 다음 방문 진열대·허브 창문에 표시) */
+  showcaseBreads: SavedBread[];
+}
+
+function sanitizeShowcaseBreads(raw: unknown): SavedBread[] {
+  if (!Array.isArray(raw)) return [];
+  const list: SavedBread[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rawToppings = (item as { toppings?: unknown }).toppings;
+    if (!Array.isArray(rawToppings)) continue;
+    const valid = rawToppings.filter(
+      (t): t is ToppingId => typeof t === 'string' && VALID_TOPPING_SET.has(t)
+    );
+    list.push({ toppings: valid.slice(0, 5) });
+  }
+  return list.slice(-MAX_SHOWCASE_BREADS);
 }
 
 export function readBakeryProgress(): BakeryProgress {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { demoSeen: false, completedCount: 0 };
+    if (!raw) return { demoSeen: false, completedCount: 0, showcaseBreads: [] };
     const p = JSON.parse(raw) as Partial<BakeryProgress>;
     return {
       demoSeen: p.demoSeen === true,
       completedCount: typeof p.completedCount === 'number' && p.completedCount >= 0 ? p.completedCount : 0,
+      showcaseBreads: sanitizeShowcaseBreads(p.showcaseBreads),
     };
   } catch {
-    return { demoSeen: false, completedCount: 0 };
+    return { demoSeen: false, completedCount: 0, showcaseBreads: [] };
   }
 }
 
 export function writeBakeryProgress(p: BakeryProgress) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        demoSeen: p.demoSeen,
+        completedCount: p.completedCount,
+        showcaseBreads: sanitizeShowcaseBreads(p.showcaseBreads),
+      })
+    );
   } catch {
     /* 저장 실패해도 놀이는 계속 */
   }
