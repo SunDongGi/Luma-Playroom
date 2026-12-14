@@ -32,11 +32,24 @@ import {
 import { PLACE_LABELS, playLog } from '../engine/playLog';
 
 const fmtMin = (ms: number) => `${Math.max(0, Math.round(ms / 6000) / 10)}분`;
+const fmtDuration = (ms: number) => {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  if (sec < 60) return `${sec}초`;
+  const min = Math.floor(sec / 60);
+  const rem = sec % 60;
+  return rem > 0 ? `${min}분 ${rem}초` : `${min}분`;
+};
 
-/** 부모 전용: 가장 최근 세션 요약(총 시간·장소별 시간·이동 횟수·가장 긴 멈춤·마지막 장소) */
+const BEDTIME_CHOICE_LABEL: Record<'sleep' | 'more', string> = {
+  sleep: '재워 주기',
+  more: '조금만 더',
+};
+
+/** 부모 전용: 가장 최근 세션 요약 + 시연 지표 (#47, #82, 기기 로컬 전용) */
 const PlayLogSummaryRow: React.FC = () => {
   const [, force] = useState(0);
   const summary = playLog.summarizeLastSession();
+  const firstMeetDate = summary?.firstMeetDate ?? playLog.getFirstMeetDate();
   return (
     <div className="text-left" data-play-log-summary="true">
       <div className="flex items-center justify-between gap-3">
@@ -53,25 +66,43 @@ const PlayLogSummaryRow: React.FC = () => {
         </button>
       </div>
       {summary ? (
-        <div className="mt-1 text-xs text-[#6B506E] leading-relaxed">
+        <div className="mt-1.5 space-y-1 text-xs text-[#6B506E] leading-relaxed">
           <div>
-            총 {fmtMin(summary.totalMs)} · 장소 이동 {summary.transitions}번 · 탭 {summary.tapCount}번 · 가장 긴 멈춤{' '}
+            한 판 놀이 시간: <strong>{fmtDuration(summary.totalMs)}</strong> · 루마 탭{' '}
+            <strong>{summary.lumaTapCount}번</strong> · 전체 탭 {summary.tapCount}번
+          </div>
+          <div>
+            장소 순서:{' '}
+            <strong>
+              {summary.placeOrder.map((p) => PLACE_LABELS[p] ?? p).join(' → ')}
+            </strong>
+          </div>
+          <div>
+            하품 도달: <strong>{summary.reachedYawn ? '도달' : '미도달'}</strong> · 잠자리 선택:{' '}
+            <strong>
+              {summary.bedtimeChoices.length > 0
+                ? summary.bedtimeChoices.map((c) => BEDTIME_CHOICE_LABEL[c]).join(' → ')
+                : '선택 없음'}
+            </strong>{' '}
+            · 끝 화면: <strong>{summary.reachedStarEnd ? '도달' : '미도달'}</strong>
+          </div>
+          <div className="text-[11px] text-[#826D85]">
+            루마 첫 만남: {firstMeetDate ?? '아직 안 만남'} · 장소 이동 {summary.transitions}번 · 가장 긴 멈춤{' '}
             {Math.round(summary.longestIdleMs / 1000)}초
-          </div>
-          <div>
-            {Object.entries(summary.perPlaceMs)
-              .filter(([, ms]) => ms > 0)
-              .sort((a, b) => b[1] - a[1])
-              .map(([p, ms]) => `${PLACE_LABELS[p] ?? p} ${fmtMin(ms)}`)
-              .join(' · ')}
-          </div>
-          <div>
-            마지막 장소: {PLACE_LABELS[summary.lastPlace] ?? summary.lastPlace}
-            {summary.lastTapObject ? ` (마지막 탭: ${summary.lastTapObject})` : ''}
+            {Object.entries(summary.perPlaceMs).some(([, ms]) => ms > 0)
+              ? ` · ${Object.entries(summary.perPlaceMs)
+                  .filter(([, ms]) => ms > 0)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([p, ms]) => `${PLACE_LABELS[p] ?? p} ${fmtMin(ms)}`)
+                  .join(', ')}`
+              : ''}
           </div>
         </div>
       ) : (
-        <div className="mt-1 text-xs text-[#826D85]">아직 기록이 없어요. 기록은 이 기기 안에만 저장돼요.</div>
+        <div className="mt-1 text-xs text-[#826D85]">
+          아직 기록이 없어요. 기록은 이 기기 안에만 저장돼요.
+          {firstMeetDate ? ` (루마 첫 만남: ${firstMeetDate})` : ''}
+        </div>
       )}
     </div>
   );
@@ -529,7 +560,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-[#3B2A3D]/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
+          className="fixed inset-0 z-[80] bg-[#3B2A3D]/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
           onClick={onClose}
         >
           <motion.div

@@ -571,6 +571,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
 
     const t = window.setTimeout(() => {
       soundEngine.playMusicBoxNote(440, 0.12, 0.5);
+      playLog.recordYawn();
       setBedtimeStage('yawn');
     }, remaining);
     return () => window.clearTimeout(t);
@@ -586,6 +587,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
     const t = window.setTimeout(() => {
       if (isFirstLumaMeet) {
         markLumaMet();
+        playLog.recordFirstMeet();
         soundEngine.playHarpGlissando(2);
         setLumaDropping(true);
         setLumaCelebrateKey((k) => k + 1);
@@ -955,7 +957,7 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       />
 
       {/* 상단 버튼: 소리 · 부모 설정(글자 없음, 72px) */}
-      <header className="absolute z-[20] top-4 right-5 flex items-center gap-3">
+      <header className={`absolute ${bedtimeStage === 'star_end' ? 'z-[60]' : 'z-[20]'} top-4 right-5 flex items-center gap-3`}>
         <button
           type="button"
           onClick={() => {
@@ -984,14 +986,21 @@ export const VillageHub: React.FC<VillageHubProps> = ({
       <BedtimeFlowOverlay
         stage={bedtimeStage}
         snoozeUsed={snoozeUsed}
-        onChooseSleep={() => setBedtimeStage('sleeping')}
+        onChooseSleep={() => {
+          playLog.recordBedtimeChoice('sleep');
+          setBedtimeStage('sleeping');
+        }}
         onChooseMore={() => {
+          playLog.recordBedtimeChoice('more');
           bedtimeSnoozeUsed = true;
           appSessionStartMs = Date.now();
           setSnoozeUsed(true);
           setBedtimeStage('idle');
         }}
-        onFinishToStarEnd={() => setBedtimeStage('star_end')}
+        onFinishToStarEnd={() => {
+          playLog.recordStarEnd();
+          setBedtimeStage('star_end');
+        }}
       />
     </div>
   );
