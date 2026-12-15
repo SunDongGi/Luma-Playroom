@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/Luma-Playroom/sw.js', { scope: '/Luma-Playroom/' })})}
